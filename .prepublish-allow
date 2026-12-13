@@ -1,0 +1,4 @@
+# Third-party addresses allowed. One per line, or as sha256:<hash of the address>
+# so the address is not written out once more.
+# npm deprecation notice inside package-lock.json (an npm package author, not us).
+sha256:b0373516d594ddd199b25c3655332b354837e065c5cc232f5043189897900ca7

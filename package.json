@@ -1,0 +1,59 @@
+{
+  "name": "justcolor",
+  "productName": "Just Color",
+  "version": "1.0.0",
+  "description": "Make a video look right. Apply a conversion LUT, adjust the grade, add a film look, entirely on your own machine.",
+  "author": {
+    "name": "PonderDev",
+    "url": "https://ponderdev.com"
+  },
+  "homepage": "https://ponderdev.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ponder-dev/just-color.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ponder-dev/just-color/issues"
+  },
+  "license": "GPL-3.0-or-later",
+  "main": "src/main.cjs",
+  "bin": {
+    "justcolor": "src/cli.cjs"
+  },
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node test/fetch-cache.test.cjs && node test/plan.test.cjs && node test/engine.test.cjs && node test/safety.test.cjs && node test/lut.test.cjs && node test/cli.test.cjs && node test/contract.test.cjs && node test/switches.test.cjs && node test/skill.test.cjs && node test/binaries.test.cjs",
+    "test:window": "node scripts/electron.cjs test/window.test.cjs",
+    "test:preview": "node scripts/electron.cjs test/preview.test.cjs",
+    "test:pixels": "node scripts/electron.cjs test/pixelmatch.test.cjs",
+    "test:switches": "node scripts/electron.cjs test/switches-window.test.cjs",
+    "test:all": "npm test && npm run test:window && npm run test:preview && npm run test:pixels && npm run test:switches",
+    "fetch-ffmpeg": "node scripts/fetch-ffmpeg.mjs",
+    "lut": "node scripts/make-lut.mjs",
+    "licences": "node scripts/make-licenses.mjs",
+    "icon": "npm run icon:svg && npm run icon:raster && npm run icon:icns",
+    "cli": "node src/cli.cjs",
+    "dist:mac": "npm run icon && npm run lut && npm run licences && electron-builder --mac",
+    "dist:win": "npm run lut && npm run licences && electron-builder --win",
+    "dist:linux": "npm run lut && npm run licences && electron-builder --linux",
+    "dist": "npm run icon && npm run lut && npm run licences && electron-builder --mac --win --linux",
+    "icon:svg": "node scripts/make-icon.mjs",
+    "icon:raster": "node scripts/electron.cjs scripts/icons.cjs",
+    "icon:icns": "./scripts/make-icns.sh",
+    "postinstall": "node scripts/link-skill.cjs"
+  },
+  "devDependencies": {
+    "electron": "^43.3.0",
+    "electron-builder": "^26.15.3"
+  },
+  "files": [
+    "src/**/*",
+    "luts/*.cube",
+    "LICENSE",
+    "THIRD-PARTY-NOTICES.md",
+    "licenses/**/*",
+    "agents/**/*",
+    "scripts/link-skill.cjs"
+  ]
+}

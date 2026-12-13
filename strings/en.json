@@ -1,0 +1,1193 @@
+{
+  "\"{grade}\" is not a grade.": {
+    "where": [
+      "src/plan.js:1140"
+    ],
+    "context": [
+      "problems.push({ level: 'error', message: planWords.t('\"{grade}\" is not a grade.', { grade: j.grade }) });"
+    ]
+  },
+  "\"{look}\" is not one of the looks, so the picture will be left as graded.": {
+    "where": [
+      "src/plan.js:1147"
+    ],
+    "context": [
+      "message: planWords.t('\"{look}\" is not one of the looks, so the picture will be left as graded.', { look: j.look }),"
+    ]
+  },
+  "{format} video": {
+    "where": [
+      "src/plan.js:293"
+    ],
+    "context": [
+      ".map((name) => ({ name: planWords.t('{format} video', { format: OUTPUT_FORMATS[name].label }), extensions: [name] }));"
+    ]
+  },
+  "{index} of {count}": {
+    "where": [
+      "src/renderer/app.js:591",
+      "src/renderer/app.js:964"
+    ],
+    "context": [
+      "$('video-count').textContent = t('{index} of {count}', { index: Kit.num(state.index + 1), count: Kit.num(n) });",
+      "run.working({ what: waiting && at.index > 0 ? stage || t('Working') : what, count: t('{index} of {count}', { index: Kit.num(at.index + 1), count: Kit.num(at.count) }), fraction: (at.index + p) / at.count, unknown: waitin"
+    ]
+  },
+  "{n} MB": {
+    "where": [
+      "src/renderer/app.js:425"
+    ],
+    "context": [
+      "el.textContent = t('Film grain is noise, which takes a lot of room, so the file is held to at most about {size}. The full quality tick below lifts that.', { size: t('{n} MB', { n: Kit.num(Math.max(1, Math.round(limit.max"
+    ]
+  },
+  "{n} was saved next to its original|{n} were saved next to their originals": {
+    "where": [
+      "src/renderer/app.js:1074"
+    ],
+    "context": [
+      "where += `. ${tn(d.besideCount, '{n} was saved next to its original', '{n} were saved next to their originals')}`;"
+    ]
+  },
+  "{name} (built in)": {
+    "where": [
+      "src/renderer/app.js:452"
+    ],
+    "context": [
+      "entries.push([lut.path, lut.builtIn ? t('{name} (built in)', { name: lut.name }) : lut.name]);"
+    ]
+  },
+  "{name} could not be found.": {
+    "where": [
+      "src/engine.cjs:452"
+    ],
+    "context": [
+      "if (/no such file/i.test(text)) return say().t('{name} could not be found.', { name });"
+    ]
+  },
+  "{name} could not be opened. Check that this app is allowed to read it.": {
+    "where": [
+      "src/engine.cjs:451"
+    ],
+    "context": [
+      "if (/permission denied/i.test(text)) return say().t('{name} could not be opened. Check that this app is allowed to read it.', { name });"
+    ]
+  },
+  "{name} could not be read as a video.": {
+    "where": [
+      "src/engine.cjs:454"
+    ],
+    "context": [
+      "return say().t('{name} could not be read as a video.', { name });"
+    ]
+  },
+  "{name} could not be used, so it was taken off for all the videos. Check it is a 3D .cube file.": {
+    "where": [
+      "src/renderer/app.js:708"
+    ],
+    "context": [
+      "? t('{name} could not be used, so it was taken off for all the videos. Check it is a 3D .cube file.', { name })"
+    ]
+  },
+  "{name} could not be used, so it was taken off. Check it is a 3D .cube file.": {
+    "where": [
+      "src/renderer/app.js:709"
+    ],
+    "context": [
+      ": t('{name} could not be used, so it was taken off. Check it is a 3D .cube file.', { name }));"
+    ]
+  },
+  "{name} is a sound file with a cover picture, not a video. Just Color grades videos.": {
+    "where": [
+      "src/engine.cjs:546"
+    ],
+    "context": [
+      "if (pictures.length) throw new Error(say().t('{name} is a sound file with a cover picture, not a video. Just Color grades videos.', { name }));"
+    ]
+  },
+  "{name} is a sound file, not a video. Just Color grades videos.": {
+    "where": [
+      "src/engine.cjs:547"
+    ],
+    "context": [
+      "if (audio) throw new Error(say().t('{name} is a sound file, not a video. Just Color grades videos.', { name }));"
+    ]
+  },
+  "{name} is a still picture, not a video. Just Color grades videos.": {
+    "where": [
+      "src/engine.cjs:446",
+      "src/engine.cjs:569"
+    ],
+    "context": [
+      "return say().t('{name} is a still picture, not a video. Just Color grades videos.', { name });",
+      "throw new Error(say().t('{name} is a still picture, not a video. Just Color grades videos.', { name }));"
+    ]
+  },
+  "{name} is empty, so there is nothing in it to grade.": {
+    "where": [
+      "src/engine.cjs:430"
+    ],
+    "context": [
+      "if (size === 0) return say().t('{name} is empty, so there is nothing in it to grade.', { name });"
+    ]
+  },
+  "{name} is not a LUT this can read. It reads {extensions} files.": {
+    "where": [
+      "src/plan.js:1085"
+    ],
+    "context": [
+      "message: planWords.t('{name} is not a LUT this can read. It reads {extensions} files.', { name: baseName(j.lut), extensions: LUT_EXTENSIONS.join(' and ') }),"
+    ]
+  },
+  "{name} is not a video file Just Color can read, or it is damaged.": {
+    "where": [
+      "src/engine.cjs:453"
+    ],
+    "context": [
+      "if (/invalid data found/i.test(text)) return say().t('{name} is not a video file Just Color can read, or it is damaged.', { name });"
+    ]
+  },
+  "{name} is set to {value}, outside the {min} to {max} these run between.": {
+    "where": [
+      "src/plan.js:1120"
+    ],
+    "context": [
+      "message: planWords.t('{name} is set to {value}, outside the {min} to {max} these run between.', { name, value: v, min: SLIDER_MIN, max: SLIDER_MAX }),"
+    ]
+  },
+  "{name} looks cut short, as if it was only partly copied or downloaded, so it cannot be read. Try copying it again.": {
+    "where": [
+      "src/engine.cjs:449"
+    ],
+    "context": [
+      "return say().t('{name} looks cut short, as if it was only partly copied or downloaded, so it cannot be read. Try copying it again.', { name });"
+    ]
+  },
+  "{reason} Choose another video.": {
+    "where": [
+      "src/renderer/app.js:509"
+    ],
+    "context": [
+      ": t('{reason} Choose another video.', { reason: first.replace(/\\.?$/, '.') }));"
+    ]
+  },
+  "{width} by {height}, {time}, {fps} fps, no sound": {
+    "where": [
+      "src/renderer/app.js:662"
+    ],
+    "context": [
+      ": t('{width} by {height}, {time}, {fps} fps, no sound', facts);"
+    ]
+  },
+  "{width} by {height}, {time}, {fps} fps, with sound": {
+    "where": [
+      "src/renderer/app.js:661"
+    ],
+    "context": [
+      "? t('{width} by {height}, {time}, {fps} fps, with sound', facts)"
+    ]
+  },
+  "A grade is already running": {
+    "where": [
+      "src/main.cjs:626"
+    ],
+    "context": [
+      "if (running) return { ok: false, error: words.t('A grade is already running') };"
+    ]
+  },
+  "A grade is running, so the dropped file was left alone. Stop it, or wait, before opening another video.": {
+    "where": [
+      "src/renderer/app.js:1287"
+    ],
+    "context": [
+      "? t('A grade is running, so the dropped file was left alone. Stop it, or wait, before opening another video.')"
+    ]
+  },
+  "A grade puts the picture right. A look is a decision on top of that, and there are two rather than a library of them.": {
+    "where": [
+      "src/renderer/app.js:441"
+    ],
+    "context": [
+      ": t('A grade puts the picture right. A look is a decision on top of that, and there are two rather than a library of them.');"
+    ]
+  },
+  "A look goes on over the finished grade. The preview draws its own noise and its own soft edges, so the amount will match the export and the exact grain will not.": {
+    "where": [
+      "src/renderer/app.js:440"
+    ],
+    "context": [
+      "? t('A look goes on over the finished grade. The preview draws its own noise and its own soft edges, so the amount will match the export and the exact grain will not.')"
+    ]
+  },
+  "A video is already open, so the dropped file was left alone. Choose Start again to open different ones.": {
+    "where": [
+      "src/renderer/app.js:1288"
+    ],
+    "context": [
+      ": t('A video is already open, so the dropped file was left alone. Choose Start again to open different ones.');"
+    ]
+  },
+  "A video is still being graded.": {
+    "where": [
+      "src/main.cjs:733"
+    ],
+    "context": [
+      "message: words.t('A video is still being graded.'),"
+    ]
+  },
+  "As shot": {
+    "where": [
+      "src/renderer/app.js:328",
+      "src/renderer/index.html:64"
+    ],
+    "context": [
+      "none: t('As shot'),",
+      "<button type=\"button\" id=\"reset\" class=\"btn btn-ghost btn-tight\"><i data-icon=\"reset\"></i><span data-t>As shot</span></button>"
+    ]
+  },
+  "Back to the footage as shot. Fit to this footage puts it back on the measurements.": {
+    "where": [
+      "src/renderer/app.js:880"
+    ],
+    "context": [
+      "$('auto-note').textContent = t('Back to the footage as shot. Fit to this footage puts it back on the measurements.');"
+    ]
+  },
+  "Brighter or darker, through the midtones. Press 0 or Delete to put it back to 0.": {
+    "where": [
+      "src/renderer/app.js:309"
+    ],
+    "context": [
+      "exposure: t('Brighter or darker, through the midtones. Press 0 or Delete to put it back to 0.'),"
+    ]
+  },
+  "Checking this LUT against the footage...": {
+    "where": [
+      "src/renderer/app.js:835"
+    ],
+    "context": [
+      "if (lut) $('lut-status').textContent = t('Checking this LUT against the footage...');"
+    ]
+  },
+  "Choose a .cube file": {
+    "where": [
+      "src/renderer/index.html:113"
+    ],
+    "context": [
+      "<button type=\"button\" id=\"pick-lut\" class=\"btn btn-ghost btn-tight\"><i data-icon=\"file\"></i><span data-t>Choose a .cube file</span></button>"
+    ]
+  },
+  "Color LUT": {
+    "where": [
+      "src/main.cjs:543"
+    ],
+    "context": [
+      "filters: [{ name: words.t('Color LUT'), extensions: plan.LUT_EXTENSIONS.map((e) => e.slice(1)) }],"
+    ]
+  },
+  "Contrast": {
+    "where": [
+      "src/renderer/app.js:319"
+    ],
+    "context": [
+      "contrast: t('Contrast'),"
+    ]
+  },
+  "Conversion LUT": {
+    "where": [
+      "src/renderer/index.html:108"
+    ],
+    "context": [
+      "<label for=\"lut\" data-t>Conversion LUT</label>"
+    ]
+  },
+  "could not be measured": {
+    "where": [
+      "src/renderer/app.js:653"
+    ],
+    "context": [
+      "$('video-facts').textContent = t('could not be measured');"
+    ]
+  },
+  "Could not tell where that file is. Try \"Choose videos\" instead.": {
+    "where": [
+      "src/renderer/app.js:477"
+    ],
+    "context": [
+      "if (!paths.length) return start.error(t('Could not tell where that file is. Try \"Choose videos\" instead.'));"
+    ]
+  },
+  "Different parts of this video measure very differently, so no one fit suits it and the sliders were left as they were. Move them by hand.": {
+    "where": [
+      "src/plan.js:648"
+    ],
+    "context": [
+      "if (why === 'disagree') return planWords.t('Different parts of this video measure very differently, so no one fit suits it and the sliders were left as they were. Move them by hand.');"
+    ]
+  },
+  "Done. {graded} graded, {failed} could not be read or graded.": {
+    "where": [
+      "src/renderer/app.js:1085"
+    ],
+    "context": [
+      "? t('Done. {graded} graded, {failed} could not be read or graded.', { graded: Kit.num(written), failed: Kit.num(d.failed) })"
+    ]
+  },
+  "Done. {graded} graded.": {
+    "where": [
+      "src/renderer/app.js:1086"
+    ],
+    "context": [
+      ": t('Done. {graded} graded.', { graded: Kit.num(written) });"
+    ]
+  },
+  "Done. Graded.": {
+    "where": [
+      "src/renderer/app.js:1061"
+    ],
+    "context": [
+      "return { title: t('Done. Graded.'), where: note ? `${named}. ${note}` : named };"
+    ]
+  },
+  "Drop videos or a folder to grade": {
+    "where": [
+      "src/renderer/app.js:1254"
+    ],
+    "context": [
+      "say: t('Drop videos or a folder to grade'),"
+    ]
+  },
+  "Each one is saved beside its original, as name-graded.": {
+    "where": [
+      "src/renderer/app.js:616"
+    ],
+    "context": [
+      "? t('Each one is saved beside its original, as name-graded.')"
+    ]
+  },
+  "Exposure": {
+    "where": [
+      "src/renderer/app.js:318"
+    ],
+    "context": [
+      "exposure: t('Exposure'),"
+    ]
+  },
+  "ffmpeg could not read the LUT {lut}. Check it is a 3D .cube file.": {
+    "where": [
+      "src/engine.cjs:636"
+    ],
+    "context": [
+      "if (bare.ylow != null) throw new Error(say().t('ffmpeg could not read the LUT {lut}. Check it is a 3D .cube file.', { lut }));"
+    ]
+  },
+  "Film grain": {
+    "where": [
+      "src/renderer/app.js:330"
+    ],
+    "context": [
+      "grain: t('Film grain'),"
+    ]
+  },
+  "Film grain at full quality is not held to any size, so the file can come out about sixteen times as big as the original.": {
+    "where": [
+      "src/renderer/app.js:421"
+    ],
+    "context": [
+      "el.textContent = t('Film grain at full quality is not held to any size, so the file can come out about sixteen times as big as the original.');"
+    ]
+  },
+  "Film grain is noise, which takes a great deal of room. Normally its file is held to a few times the size of the original. Ticked, it is not, and can come out about sixteen times as big.": {
+    "where": [
+      "src/renderer/index.html:133"
+    ],
+    "context": [
+      "<p class=\"hint\" data-t>Film grain is noise, which takes a great deal of room. Normally its file is held to a few times the size of the original. Ticked, it is not, and can come out about sixteen times as big.</p>"
+    ]
+  },
+  "Film grain is noise, which takes a lot of room, so the file is held to a few times the size of the original. The full quality tick below lifts that.": {
+    "where": [
+      "src/renderer/app.js:427"
+    ],
+    "context": [
+      "el.textContent = t('Film grain is noise, which takes a lot of room, so the file is held to a few times the size of the original. The full quality tick below lifts that.');"
+    ]
+  },
+  "Film grain is noise, which takes a lot of room, so the file is held to at most about {size}. The full quality tick below lifts that.": {
+    "where": [
+      "src/renderer/app.js:425"
+    ],
+    "context": [
+      "el.textContent = t('Film grain is noise, which takes a lot of room, so the file is held to at most about {size}. The full quality tick below lifts that.', { size: t('{n} MB', { n: Kit.num(Math.max(1, Math.round(limit.max"
+    ]
+  },
+  "Film look": {
+    "where": [
+      "src/renderer/app.js:897",
+      "src/renderer/index.html:126"
+    ],
+    "context": [
+      "const SIDE_TABS = [['colour', t('Color')], ['look', t('Film look')], ['save', t('Save')]];",
+      "<label for=\"look\" data-t>Film look</label>"
+    ]
+  },
+  "Fit to this footage": {
+    "where": [
+      "src/renderer/index.html:63"
+    ],
+    "context": [
+      "<button type=\"button\" id=\"auto\" class=\"btn btn-ghost btn-tight\"><i data-icon=\"auto\"></i><span data-t>Fit to this footage</span></button>"
+    ]
+  },
+  "Fit to this footage measures the picture and puts the sliders where they would have to be for it. Everything stays adjustable from there.": {
+    "where": [
+      "src/renderer/index.html:87"
+    ],
+    "context": [
+      "<p class=\"hint\" id=\"auto-note\" data-t>Fit to this footage measures the picture and puts the sliders where they would have to be for it. Everything stays adjustable from there.</p>"
+    ]
+  },
+  "Fit to this footage moves a colour cast part of the way. Safe for footage that is meant to look warm or cool.": {
+    "where": [
+      "src/renderer/app.js:924"
+    ],
+    "context": [
+      "? t('Fit to this footage moves a colour cast part of the way. Safe for footage that is meant to look warm or cool.')"
+    ]
+  },
+  "Fit to this footage neutralises a clear colour cast, and leaves a mild warmth (a golden hour, a lamp) alone.": {
+    "where": [
+      "src/renderer/app.js:925"
+    ],
+    "context": [
+      ": t('Fit to this footage neutralises a clear colour cast, and leaves a mild warmth (a golden hour, a lamp) alone.');"
+    ]
+  },
+  "Fitted to the middle of {n} moments measured through this footage. Every slider is still yours to move.": {
+    "where": [
+      "src/plan.js:652"
+    ],
+    "context": [
+      "? planWords.t('Fitted to the middle of {n} moments measured through this footage. Every slider is still yours to move.', { n })"
+    ]
+  },
+  "Fitted to what was measured in this footage. Every slider is still yours to move.": {
+    "where": [
+      "src/plan.js:653"
+    ],
+    "context": [
+      ": planWords.t('Fitted to what was measured in this footage. Every slider is still yours to move.');"
+    ]
+  },
+  "Fully": {
+    "where": [
+      "src/renderer/app.js:915"
+    ],
+    "context": [
+      "fillSelect($('cast'), [['fully', t('Fully')], ['gently', t('Gently')]], plan.CAST_STRENGTHS.includes(settings.get('cast')) ? settings.get('cast') : switches.castStrength);"
+    ]
+  },
+  "Gently": {
+    "where": [
+      "src/renderer/app.js:915"
+    ],
+    "context": [
+      "fillSelect($('cast'), [['fully', t('Fully')], ['gently', t('Gently')]], plan.CAST_STRENGTHS.includes(settings.get('cast')) ? settings.get('cast') : switches.castStrength);"
+    ]
+  },
+  "Grade": {
+    "where": [
+      "src/renderer/index.html:61"
+    ],
+    "context": [
+      "<h3 data-t>Grade</h3>"
+    ]
+  },
+  "Grade it": {
+    "where": [
+      "src/renderer/app.js:1217",
+      "src/renderer/index.html:157"
+    ],
+    "context": [
+      "$('go').textContent = t('Grade it');",
+      "<button type=\"button\" id=\"go\" class=\"btn btn-primary btn-wide\" data-t>Grade it</button>"
+    ]
+  },
+  "Grade it|Grade {n} videos": {
+    "where": [
+      "src/renderer/app.js:590"
+    ],
+    "context": [
+      "$('go').textContent = tn(n, 'Grade it', 'Grade {n} videos');"
+    ]
+  },
+  "Grading": {
+    "where": [
+      "src/engine.cjs:810",
+      "src/renderer/app.js:1010",
+      "src/renderer/app.js:1120",
+      "src/renderer/app.js:1130"
+    ],
+    "context": [
+      "onProgress: (v) => onProgress({ stage: say().t('Grading'), progress: v }),",
+      "working(true, t('Grading'), 0);",
+      "working(true, t('Grading'), 0);"
+    ]
+  },
+  "Green against magenta, for light that is neither warm nor cool. Press 0 or Delete to put it back to 0.": {
+    "where": [
+      "src/renderer/app.js:312"
+    ],
+    "context": [
+      "tint: t('Green against magenta, for light that is neither warm nor cool. Press 0 or Delete to put it back to 0.'),"
+    ]
+  },
+  "Highlights": {
+    "where": [
+      "src/renderer/app.js:323"
+    ],
+    "context": [
+      "highlights: t('Highlights'),"
+    ]
+  },
+  "Hold to compare": {
+    "where": [
+      "src/renderer/index.html:57"
+    ],
+    "context": [
+      "<button type=\"button\" id=\"compare\" class=\"btn btn-ghost btn-tight\"><i data-icon=\"compare\"></i><span data-t>Hold to compare</span></button>"
+    ]
+  },
+  "How far apart the darks and the lights sit. Press 0 or Delete to put it back to 0.": {
+    "where": [
+      "src/renderer/app.js:310"
+    ],
+    "context": [
+      "contrast: t('How far apart the darks and the lights sit. Press 0 or Delete to put it back to 0.'),"
+    ]
+  },
+  "How much color there is. Press 0 or Delete to put it back to 0.": {
+    "where": [
+      "src/renderer/app.js:313"
+    ],
+    "context": [
+      "saturation: t('How much color there is. Press 0 or Delete to put it back to 0.'),"
+    ]
+  },
+  "How strongly to correct colour": {
+    "where": [
+      "src/renderer/index.html:118"
+    ],
+    "context": [
+      "<label for=\"cast\" data-t>How strongly to correct colour</label>"
+    ]
+  },
+  "In {minutes} min {seconds} s": {
+    "where": [
+      "src/renderer/app.js:1045"
+    ],
+    "context": [
+      ": t('In {minutes} min {seconds} s', { minutes: Kit.num(Math.floor(s / 60)), seconds: Kit.num(s % 60) });"
+    ]
+  },
+  "In {n} second|In {n} seconds": {
+    "where": [
+      "src/renderer/app.js:1044"
+    ],
+    "context": [
+      "? tn(s, 'In {n} second', 'In {n} seconds')"
+    ]
+  },
+  "It runs first, on the footage as recorded, because that is what a conversion LUT is built to be shown. The grade goes on after it.": {
+    "where": [
+      "src/renderer/index.html:115"
+    ],
+    "context": [
+      "<p class=\"hint\" data-t>It runs first, on the footage as recorded, because that is what a conversion LUT is built to be shown. The grade goes on after it.</p>"
+    ]
+  },
+  "Keep grading": {
+    "where": [
+      "src/main.cjs:729"
+    ],
+    "context": [
+      "buttons: [words.t('Keep grading'), words.t('Stop and quit')],"
+    ]
+  },
+  "Keeps every detail of the graded picture. The file comes out several times bigger than a normal one, and some players will not open it. Use it only when another program is going to work on the file next.": {
+    "where": [
+      "src/renderer/index.html:151"
+    ],
+    "context": [
+      "<p class=\"hint\" data-t>Keeps every detail of the graded picture. The file comes out several times bigger than a normal one, and some players will not open it. Use it only when another program is going to work on the file"
+    ]
+  },
+  "Lossless, for another program to read": {
+    "where": [
+      "src/renderer/index.html:150"
+    ],
+    "context": [
+      "<label class=\"k-check\"><input type=\"checkbox\" id=\"lossless\"><span data-t>Lossless, for another program to read</span></label>"
+    ]
+  },
+  "Make a video look right. Convert it, grade it, give it a look.": {
+    "where": [
+      "src/renderer/app.js:97"
+    ],
+    "context": [
+      "line: t('Make a video look right. Convert it, grade it, give it a look.'),"
+    ]
+  },
+  "measuring": {
+    "where": [
+      "src/renderer/app.js:645"
+    ],
+    "context": [
+      "$('video-facts').textContent = t('measuring');"
+    ]
+  },
+  "Measuring": {
+    "where": [
+      "src/main.cjs:676"
+    ],
+    "context": [
+      "if (win && !win.isDestroyed()) win.webContents.send('grade-progress', { stage: words.t('Measuring'), progress: 0 });"
+    ]
+  },
+  "MP4, MOV, M4V, MKV, WebM, AVI, MPG, WMV and FLV: one, several, or a folder of them. They are only ever read.": {
+    "where": [
+      "src/renderer/app.js:101"
+    ],
+    "context": [
+      "takes: t('MP4, MOV, M4V, MKV, WebM, AVI, MPG, WMV and FLV: one, several, or a folder of them. They are only ever read.'),"
+    ]
+  },
+  "Next": {
+    "where": [
+      "src/renderer/index.html:80"
+    ],
+    "context": [
+      "<button type=\"button\" id=\"next\" class=\"btn btn-ghost btn-tight\" data-t>Next</button>"
+    ]
+  },
+  "None of the {n} video could be graded. The list says why for each.|None of the {n} videos could be graded. The list says why for each.": {
+    "where": [
+      "src/renderer/app.js:1159"
+    ],
+    "context": [
+      "run.failed(tn(n, 'None of the {n} video could be graded. The list says why for each.', 'None of the {n} videos could be graded. The list says why for each.'));"
+    ]
+  },
+  "None of those videos could be read. Choose others.": {
+    "where": [
+      "src/renderer/app.js:508"
+    ],
+    "context": [
+      "? t('None of those videos could be read. Choose others.')"
+    ]
+  },
+  "None, as recorded": {
+    "where": [
+      "src/renderer/app.js:450"
+    ],
+    "context": [
+      "const entries = [['', t('None, as recorded')]];"
+    ]
+  },
+  "Nothing could be measured, so the sliders were left alone. Move them by hand.": {
+    "where": [
+      "src/plan.js:645"
+    ],
+    "context": [
+      "if (st.ylow == null) return planWords.t('Nothing could be measured, so the sliders were left alone. Move them by hand.');"
+    ]
+  },
+  "Nothing has been measured yet, so the automatic correction will fall back to a gentle lift rather than something fitted to this footage.": {
+    "where": [
+      "src/plan.js:1108"
+    ],
+    "context": [
+      "message: planWords.t('Nothing has been measured yet, so the automatic correction will fall back to a gentle lift rather than something fitted to this footage.'),"
+    ]
+  },
+  "Opening this video. A long one can take a little while.": {
+    "where": [
+      "src/renderer/app.js:540"
+    ],
+    "context": [
+      "$('video-facts').textContent = t('Opening this video. A long one can take a little while.');"
+    ]
+  },
+  "Otherwise they go in a new folder beside it, {name} (graded), and the folder itself is left as it is.": {
+    "where": [
+      "src/renderer/app.js:617"
+    ],
+    "context": [
+      ": t('Otherwise they go in a new folder beside it, {name} (graded), and the folder itself is left as it is.', { name });"
+    ]
+  },
+  "Previous": {
+    "where": [
+      "src/renderer/index.html:79"
+    ],
+    "context": [
+      "<button type=\"button\" id=\"prev\" class=\"btn btn-ghost btn-tight\" data-t>Previous</button>"
+    ]
+  },
+  "Saturation": {
+    "where": [
+      "src/renderer/app.js:322"
+    ],
+    "context": [
+      "saturation: t('Saturation'),"
+    ]
+  },
+  "Saved {n} file in {folders} new folders beside the originals|Saved {n} files in {folders} new folders beside the originals": {
+    "where": [
+      "src/renderer/app.js:1068"
+    ],
+    "context": [
+      "else if (folders.length > 1 && !d.besideCount) where = tn(written, 'Saved {n} file in {folders} new folders beside the originals', 'Saved {n} files in {folders} new folders beside the originals', { folders: Kit.num(folde"
+    ]
+  },
+  "Saved {n} file in {folders} new folders|Saved {n} files in {folders} new folders": {
+    "where": [
+      "src/renderer/app.js:1073"
+    ],
+    "context": [
+      ": tn(inFolders, 'Saved {n} file in {folders} new folders', 'Saved {n} files in {folders} new folders', { folders: Kit.num(folders.length) });"
+    ]
+  },
+  "Saved as {name} ({format}, as the name says)": {
+    "where": [
+      "src/renderer/app.js:1058"
+    ],
+    "context": [
+      "? t('Saved as {name} ({format}, as the name says)', { name: nameOf(d.path), format: (plan.OUTPUT_FORMATS[d.format] || {}).label || d.format })"
+    ]
+  },
+  "Set by hand. Fit to this footage puts the sliders back on what was measured.": {
+    "where": [
+      "src/renderer/app.js:362"
+    ],
+    "context": [
+      "$('auto-note').textContent = t('Set by hand. Fit to this footage puts the sliders back on what was measured.');"
+    ]
+  },
+  "Shadows": {
+    "where": [
+      "src/renderer/app.js:324"
+    ],
+    "context": [
+      "shadows: t('Shadows'),"
+    ]
+  },
+  "Something else wrote to {name} while this was running, so it was left alone. Your video is at {where}": {
+    "where": [
+      "src/engine.cjs:852"
+    ],
+    "context": [
+      "new Error(say().t('Something else wrote to {name} while this was running, so it was left alone. Your video is at {where}', { name: path.basename(out), where: tmp })),"
+    ]
+  },
+  "Stopped after {tried} of {count}. {graded} graded, {failed} could not be graded.": {
+    "where": [
+      "src/renderer/app.js:1081"
+    ],
+    "context": [
+      "? t('Stopped after {tried} of {count}. {graded} graded, {failed} could not be graded.', { tried: Kit.num(d.tried), count: Kit.num(d.n), graded: Kit.num(written), failed: Kit.num(d.failed) })"
+    ]
+  },
+  "Stopped after {tried} of {count}. {graded} graded.": {
+    "where": [
+      "src/renderer/app.js:1082"
+    ],
+    "context": [
+      ": t('Stopped after {tried} of {count}. {graded} graded.', { tried: Kit.num(d.tried), count: Kit.num(d.n), graded: Kit.num(written) });"
+    ]
+  },
+  "Stopped. Nothing was saved.": {
+    "where": [
+      "src/renderer/app.js:1026"
+    ],
+    "context": [
+      "run.done({ title: t('Stopped. Nothing was saved.'), where: t('Your video was not changed.'), reveal: false });"
+    ]
+  },
+  "Stopped. The video was not changed.|Stopped. None of the {n} videos were changed.": {
+    "where": [
+      "src/renderer/app.js:1078"
+    ],
+    "context": [
+      "if (d.stopped && !d.tried) title = tn(d.n, 'Stopped. The video was not changed.', 'Stopped. None of the {n} videos were changed.');"
+    ]
+  },
+  "Temperature": {
+    "where": [
+      "src/renderer/app.js:320"
+    ],
+    "context": [
+      "temperature: t('Temperature'),"
+    ]
+  },
+  "That .cube could not be read, so the preview is showing the footage unconverted. ffmpeg may still accept it, in which case the export and this will not agree.": {
+    "where": [
+      "src/renderer/app.js:239"
+    ],
+    "context": [
+      "note(t('That .cube could not be read, so the preview is showing the footage unconverted. ffmpeg may still accept it, in which case the export and this will not agree.'));"
+    ]
+  },
+  "That could not be opened. Try choosing it with the button instead.": {
+    "where": [
+      "src/renderer/app.js:483",
+      "src/renderer/app.js:489",
+      "src/renderer/app.js:1268"
+    ],
+    "context": [
+      "return start.error(t('That could not be opened. Try choosing it with the button instead.'));",
+      ": g.folders ? t('There are no videos in those folders.') : t('That could not be opened. Try choosing it with the button instead.'));",
+      "else start.error(t('That could not be opened. Try choosing it with the button instead.'));"
+    ]
+  },
+  "That is one of the files being read. Just Color never writes over the footage or the LUT it is reading, so pick another name.": {
+    "where": [
+      "src/main.cjs:665"
+    ],
+    "context": [
+      "throw new Error(words.t('That is one of the files being read. Just Color never writes over the footage or the LUT it is reading, so pick another name.'));"
+    ]
+  },
+  "That LUT was not one you chose, so it will not be opened": {
+    "where": [
+      "src/main.cjs:223"
+    ],
+    "context": [
+      "if (!lutsAllowed.has(real)) throw new Error(words.t('That LUT was not one you chose, so it will not be opened'));"
+    ]
+  },
+  "That LUT was refused and taken off. Your slider settings are as you had them.": {
+    "where": [
+      "src/renderer/app.js:852"
+    ],
+    "context": [
+      "? t('That LUT was refused and taken off. Your slider settings are as you had them.')"
+    ]
+  },
+  "The automatic correction was worked out from the footage before the LUT converts it, so it will be aimed at the wrong picture. Convert first, then measure.": {
+    "where": [
+      "src/plan.js:1098"
+    ],
+    "context": [
+      "message: planWords.t('The automatic correction was worked out from the footage before the LUT converts it, so it will be aimed at the wrong picture. Convert first, then measure.'),"
+    ]
+  },
+  "The black and white points are almost on top of each other, so they will be opened out to keep the picture from going to solid black and white.": {
+    "where": [
+      "src/plan.js:1136"
+    ],
+    "context": [
+      "problems.push({ level: 'warning', message: planWords.t('The black and white points are almost on top of each other, so they will be opened out to keep the picture from going to solid black and white.') });"
+    ]
+  },
+  "The black and white points are not numbers, so the range will be left as it is.": {
+    "where": [
+      "src/plan.js:1130"
+    ],
+    "context": [
+      "problems.push({ level: 'warning', message: planWords.t('The black and white points are not numbers, so the range will be left as it is.') });"
+    ]
+  },
+  "The black and white points sit outside the picture, so they will be pulled back to its edges.": {
+    "where": [
+      "src/plan.js:1134"
+    ],
+    "context": [
+      "problems.push({ level: 'warning', message: planWords.t('The black and white points sit outside the picture, so they will be pulled back to its edges.') });"
+    ]
+  },
+  "The bright end of the picture, without moving the rest. Press 0 or Delete to put it back to 0.": {
+    "where": [
+      "src/renderer/app.js:314"
+    ],
+    "context": [
+      "highlights: t('The bright end of the picture, without moving the rest. Press 0 or Delete to put it back to 0.'),"
+    ]
+  },
+  "The dark end, lifted off black or pushed into it. Press 0 or Delete to put it back to 0.": {
+    "where": [
+      "src/renderer/app.js:315"
+    ],
+    "context": [
+      "shadows: t('The dark end, lifted off black or pushed into it. Press 0 or Delete to put it back to 0.'),"
+    ]
+  },
+  "The graded video came out incomplete, so it was not kept. The original may be cut short, as if only partly copied or downloaded.": {
+    "where": [
+      "src/engine.cjs:718"
+    ],
+    "context": [
+      "throw new Error(say().t('The graded video came out incomplete, so it was not kept. The original may be cut short, as if only partly copied or downloaded.'));"
+    ]
+  },
+  "The graded video came out without its sound, so it was not kept.": {
+    "where": [
+      "src/engine.cjs:722"
+    ],
+    "context": [
+      "throw new Error(say().t('The graded video came out without its sound, so it was not kept.'));"
+    ]
+  },
+  "The graded video has {got} frames and the original has {want}, so it was not kept. The original may be cut short, as if only partly copied or downloaded.": {
+    "where": [
+      "src/engine.cjs:735"
+    ],
+    "context": [
+      "throw new Error(say().t('The graded video has {got} frames and the original has {want}, so it was not kept. The original may be cut short, as if only partly copied or downloaded.', { got: gotFrames, want: wantFrames }));"
+    ]
+  },
+  "The graded video is {got} seconds long and the original is {want}, so it was not kept. The original may be cut short, as if only partly copied or downloaded.": {
+    "where": [
+      "src/engine.cjs:742"
+    ],
+    "context": [
+      "throw new Error(say().t('The graded video is {got} seconds long and the original is {want}, so it was not kept. The original may be cut short, as if only partly copied or downloaded.', { got: got.toFixed(1), want: expect"
+    ]
+  },
+  "The name {name} has to end in {extensions}, which is how the kind of file is chosen.": {
+    "where": [
+      "src/engine.cjs:795"
+    ],
+    "context": [
+      "throw new Error(say().t('The name {name} has to end in {extensions}, which is how the kind of file is chosen.', { name: path.basename(out), extensions: `${all.slice(0, -1).join(', ')} or ${all[all.length - 1]}` }));"
+    ]
+  },
+  "The original does not say how long it is, so the finished video could not be checked for being complete. Play it through once.": {
+    "where": [
+      "src/engine.cjs:739",
+      "src/renderer/app.js:1060"
+    ],
+    "context": [
+      "return say().t('The original does not say how long it is, so the finished video could not be checked for being complete. Play it through once.');",
+      "const note = d.lengthNote ? t('The original does not say how long it is, so the finished video could not be checked for being complete. Play it through once.') : '';"
+    ]
+  },
+  "The rest were left as they were. Press Grade again to carry on with them.": {
+    "where": [
+      "src/renderer/app.js:1076"
+    ],
+    "context": [
+      "if (d.stopped) where += `${where ? '. ' : ''}${t('The rest were left as they were. Press Grade again to carry on with them.')}`;"
+    ]
+  },
+  "The sliders, the LUT, the look and the format go on the video. Fit to this footage measures the one you are looking at.|The sliders, the LUT, the look and the format go on all {n} videos. Fit to this footage measures the one you are looking at.": {
+    "where": [
+      "src/renderer/app.js:589"
+    ],
+    "context": [
+      "$('batch-note').textContent = tn(n, 'The sliders, the LUT, the look and the format go on the video. Fit to this footage measures the one you are looking at.', 'The sliders, the LUT, the look and the format go on all {n} "
+    ]
+  },
+  "The video finished but could not be moved to {name} ({reason}). It is at {where}": {
+    "where": [
+      "src/engine.cjs:863"
+    ],
+    "context": [
+      "new Error(say().t('The video finished but could not be moved to {name} ({reason}). It is at {where}', { name: path.basename(out), reason: err.code || err.message, where: tmp })),"
+    ]
+  },
+  "The white point is at or below the black point, so the range will be left as it is.": {
+    "where": [
+      "src/plan.js:1132"
+    ],
+    "context": [
+      "problems.push({ level: 'warning', message: planWords.t('The white point is at or below the black point, so the range will be left as it is.') });"
+    ]
+  },
+  "There are no videos in {name}.": {
+    "where": [
+      "src/renderer/app.js:488"
+    ],
+    "context": [
+      ": g.folders === 1 && paths.length === 1 ? t('There are no videos in {name}.', { name: last(paths[0]) })"
+    ]
+  },
+  "There are no videos in those folders.": {
+    "where": [
+      "src/renderer/app.js:489"
+    ],
+    "context": [
+      ": g.folders ? t('There are no videos in those folders.') : t('That could not be opened. Try choosing it with the button instead.'));"
+    ]
+  },
+  "There is almost no range in this footage, so anything opening it out will bring the noise up with it.": {
+    "where": [
+      "src/plan.js:1158"
+    ],
+    "context": [
+      "message: planWords.t('There is almost no range in this footage, so anything opening it out will bring the noise up with it.'),"
+    ]
+  },
+  "There is already a file with that name, and Just Color never writes over one. Pick another name.": {
+    "where": [
+      "src/main.cjs:669"
+    ],
+    "context": [
+      "throw new Error(words.t('There is already a file with that name, and Just Color never writes over one. Pick another name.'));"
+    ]
+  },
+  "There is no video to grade": {
+    "where": [
+      "src/engine.cjs:263",
+      "src/engine.cjs:771"
+    ],
+    "context": [
+      "if (!videoPath) throw new Error(say().t('There is no video to grade'));",
+      "if (!videoPath) throw new Error(say().t('There is no video to grade'));"
+    ]
+  },
+  "There is no video to grade yet": {
+    "where": [
+      "src/main.cjs:631"
+    ],
+    "context": [
+      "if (!job || !job.video) throw new Error(words.t('There is no video to grade yet'));"
+    ]
+  },
+  "There is no video to grade yet.": {
+    "where": [
+      "src/plan.js:1077"
+    ],
+    "context": [
+      "problems.push({ level: 'error', message: planWords.t('There is no video to grade yet.') });"
+    ]
+  },
+  "This file does not say how long it is, so too little of it could be measured to fit, and the sliders were left as they were. Move them by hand.": {
+    "where": [
+      "src/plan.js:649"
+    ],
+    "context": [
+      "if (why === 'unsure') return planWords.t('This file does not say how long it is, so too little of it could be measured to fit, and the sliders were left as they were. Move them by hand.');"
+    ]
+  },
+  "This footage uses so little of the range (a black or flat picture, or noise) that stretching it would wreck the rest of the video, so the sliders were left as they were. Move them by hand.": {
+    "where": [
+      "src/plan.js:647"
+    ],
+    "context": [
+      "if (why === 'narrow') return planWords.t('This footage uses so little of the range (a black or flat picture, or noise) that stretching it would wreck the rest of the video, so the sliders were left as they were. Move the"
+    ]
+  },
+  "This is your grade, drawn as you change it. Hold to compare (Space or Enter works too) shows the footage as shot.": {
+    "where": [
+      "src/renderer/index.html:86"
+    ],
+    "context": [
+      "<p class=\"hint\" id=\"stage-hint\" data-t>This is your grade, drawn as you change it. Hold to compare (Space or Enter works too) shows the footage as shot.</p>"
+    ]
+  },
+  "This machine cannot play this file, so there is nothing to preview.": {
+    "where": [
+      "src/renderer/app.js:765"
+    ],
+    "context": [
+      ": t('This machine cannot play this file, so there is nothing to preview.');"
+    ]
+  },
+  "This machine cannot play this file, so there is nothing to preview. ffmpeg will still grade it, and the export is unaffected.": {
+    "where": [
+      "src/renderer/app.js:764"
+    ],
+    "context": [
+      "? t('This machine cannot play this file, so there is nothing to preview. ffmpeg will still grade it, and the export is unaffected.')"
+    ]
+  },
+  "This machine has no WebGL2, so the picture above is the footage as shot rather than the grade. Everything still exports exactly as described.": {
+    "where": [
+      "src/renderer/app.js:175"
+    ],
+    "context": [
+      "$('frame-note').textContent = t('This machine has no WebGL2, so the picture above is the footage as shot rather than the grade. Everything still exports exactly as described.');"
+    ]
+  },
+  "This video": {
+    "where": [
+      "src/renderer/index.html:74"
+    ],
+    "context": [
+      "<p class=\"k-cap\" data-t>This video</p>"
+    ]
+  },
+  "This video could not be measured, so nothing was fitted. The sliders are as they were.": {
+    "where": [
+      "src/renderer/app.js:557"
+    ],
+    "context": [
+      "$('auto-note').textContent = t('This video could not be measured, so nothing was fitted. The sliders are as they were.');"
+    ]
+  },
+  "Tint": {
+    "where": [
+      "src/renderer/app.js:321"
+    ],
+    "context": [
+      "tint: t('Tint'),"
+    ]
+  },
+  "VHS tape": {
+    "where": [
+      "src/renderer/app.js:329"
+    ],
+    "context": [
+      "vhs: t('VHS tape'),"
+    ]
+  },
+  "Warmer towards orange, cooler towards blue. Press 0 or Delete to put it back to 0.": {
+    "where": [
+      "src/renderer/app.js:311"
+    ],
+    "context": [
+      "temperature: t('Warmer towards orange, cooler towards blue. Press 0 or Delete to put it back to 0.'),"
+    ]
+  },
+  "What you see": {
+    "where": [
+      "src/renderer/index.html:85"
+    ],
+    "context": [
+      "<p class=\"k-cap\" data-t>What you see</p>"
+    ]
+  },
+  "Windows keeps that name for itself. Pick another name for the file.": {
+    "where": [
+      "src/main.cjs:707"
+    ],
+    "context": [
+      "throw new Error(words.t('Windows keeps that name for itself. Pick another name for the file.'));"
+    ]
+  },
+  "Write film grain at full quality": {
+    "where": [
+      "src/renderer/index.html:132"
+    ],
+    "context": [
+      "<label class=\"k-check\"><input type=\"checkbox\" id=\"full-grain\"><span data-t>Write film grain at full quality</span></label>"
+    ]
+  },
+  "Your slider settings were kept for the new LUT. Fit to this footage refits them to it.": {
+    "where": [
+      "src/renderer/app.js:856"
+    ],
+    "context": [
+      "$('auto-note').textContent = t('Your slider settings were kept for the new LUT. Fit to this footage refits them to it.');"
+    ]
+  },
+  "Your video was not changed.": {
+    "where": [
+      "src/renderer/app.js:1026"
+    ],
+    "context": [
+      "run.done({ title: t('Stopped. Nothing was saved.'), where: t('Your video was not changed.'), reveal: false });"
+    ]
+  }
+}

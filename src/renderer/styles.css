@@ -1,0 +1,99 @@
+/* The house style is not in this file: it comes from the kit (kit/kit.css,
+   put here by bin/kit-sync), so every tool looks the same and none drifts.
+   This file holds only what is Just Color's own, on the kit's tokens: the
+   frame's note, the compare button held down, a warning, and the seven
+   sliders laid out as on a grading desk. */
+
+.spaced { margin-top: var(--space-3); }
+.name { margin: 0; font-weight: var(--weight-strong); word-break: break-all; }
+
+/* ------------------------------------------------------- the preview box --- */
+
+/* The video decodes underneath and the canvas draws the graded picture over
+   the top of it, filling the same box exactly. The video is not hidden and is
+   not display:none: an element that is not being laid out is not guaranteed to
+   keep decoding, and a shader with no frames to sample draws black. The kit's
+   frame (.k-preview) sizes both. */
+#video { background: var(--bg); }
+
+/* Sits over the video, opaque, so the ungraded picture below never shows
+   through at the edges of a letterboxed frame. */
+#preview { background: var(--bg); }
+
+.frame-note {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  margin: 0;
+  padding: 10px 14px;
+  font-size: var(--size-sm);
+  color: var(--muted);
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
+  border-top: 1px solid var(--line);
+}
+
+/* Held rather than toggled, so it has to look held while it is. */
+#compare.held { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+
+/* A warning is something that will still export, just not the way the numbers
+   read. It stands off the muted hints around it without borrowing the error
+   treatment, which is a block and stops the export. */
+.hint.warn {
+  color: var(--text);
+  border-left: 2px solid var(--bad);
+  padding-left: var(--space-3);
+}
+.hint.warn:empty { display: none; }
+
+/* --------------------------------------------------------------- the grade --- */
+
+/* The seven sliders, in the track under the picture, four to a row so two
+   rows fit the track at the studio's height. */
+#sliders {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-content: start;
+  gap: var(--space-3) var(--space-5);
+}
+.slider label {
+  display: block;
+  margin-bottom: var(--space-1);
+  font-weight: var(--weight-strong);
+}
+/* Three to a row on a narrow window, unless it is also short: a third row
+   would push the sliders out of sight, so a short window keeps four. */
+@media (max-width: 1000px) and (min-height: 701px) {
+  #sliders { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* ------------------------------------------------------ the settings tabs --- */
+
+/* The tabs themselves are the kit's (.k-settings-tabs). At the smallest window (640 tall) the picture gives up a little more height
+   than the kit's short-window size, and the track only what two rows of
+   sliders need (the kit's 142 is for Cut's blocks), so the strip under them fits
+   whole too, with nothing to scroll in either column. */
+@media (max-height: 700px) {
+  #editor { --frame-vh: 23vh; --track-min: 122px; }
+}
+
+/* While a run's card shows, the side scrolls as a whole (the kit's rule), and
+   the settings' pull into the window's margin, there for their own scroll bar,
+   would stick out past it: a sideways scroll bar and a card cut at its right
+   edge. So the settings keep the side's own width while a card shows. */
+#side:has(#run:not([hidden]):not([data-state="idle"])) { overflow-x: hidden; }
+#side:has(#run:not([hidden]):not([data-state="idle"])) > #settings { margin-right: 0; padding-right: 0; }
+
+/* ------------------------------------------------------------ small fixes --- */
+
+/* A long LUT name is cut short in the list but whole in the tooltip. */
+#lut { text-overflow: ellipsis; }
+#lut-status:empty { display: none; }
+#lut-error, #error { outline-offset: 2px; }
+
+/* A failed row's reason is read in full: it wraps under the name instead of
+   being cut off with dots (the kit's row nowraps it). */
+/* Scoped by this window's own #run and the row's order (mark, name, note), not
+   by the kit part's classes. */
+#run li { flex-wrap: wrap; }
+#run li > :nth-child(3) { white-space: normal; max-width: none; flex-basis: 100%; padding-left: 26px; overflow: visible; }

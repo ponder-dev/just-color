@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+
+<!-- Strict on purpose. Nothing loads from the network, so nothing needs to be
+     allowed from it. style-src has no 'unsafe-inline': that permission is the
+     exact thing this policy exists to refuse, so every visual state here is a
+     class or a custom property set from the stylesheet, never a style
+     attribute. media-src names the scheme because the preview genuinely plays
+     the file that was picked, through a handler that serves nothing else. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: justcolor-media:; media-src 'self' justcolor-media:;">
+
+<title>Just Color</title>
+<!-- The kit first, then this tool's own rules. kit/ is put here by
+     bin/kit-sync and never edited by hand; kit.lock records what it is. -->
+<link rel="stylesheet" href="kit/kit.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- Space for the mac traffic lights, which sit over the content. 28px, and
+     the whole strip drags the window. -->
+<div class="titlebar"></div>
+
+<main id="app">
+
+  <!-- Nothing loaded yet: the kit's start block, filled in by app.js. -->
+  <div id="start"></div>
+
+  <!-- Something loaded: the kit's studio layout. Its regions are the kit's;
+       what sits in them is Color's own. -->
+  <div id="editor" class="k-studio" hidden>
+
+    <div class="k-studio-main">
+
+      <!-- The video decodes underneath and the canvas draws the graded
+           picture over the top of it. The video is not hidden, because an
+           element with display:none is not guaranteed to keep decoding, and a
+           preview with nothing to sample is a black rectangle.
+
+           crossorigin is not decoration and deleting it breaks the preview
+           silently. The media scheme is a different origin from this page, so
+           without it WebGL refuses to read a frame out of the video while the
+           video itself plays perfectly. main.cjs sends the matching
+           Access-Control-Allow-Origin, and both halves are needed. -->
+      <div class="k-preview" id="frame">
+        <video id="video" preload="auto" playsinline muted crossorigin="anonymous"></video>
+        <canvas id="preview"></canvas>
+        <p class="frame-note" id="frame-note" hidden></p>
+      </div>
+
+      <div class="k-transport">
+        <button type="button" id="play" class="btn btn-ghost btn-tight"><i data-icon="play"></i><span data-t>Play</span></button>
+        <input type="range" id="scrub" class="scrub" min="0" max="2000" step="1" value="0" data-t-aria-label="Playhead" aria-label="Playhead">
+        <span class="k-time" id="time">0:00 / 0:00</span>
+        <button type="button" id="compare" class="btn btn-ghost btn-tight"><i data-icon="compare"></i><span data-t>Hold to compare</span></button>
+      </div>
+
+      <div class="k-timeline-head">
+        <h3 data-t>Grade</h3>
+        <div class="k-timeline-tools">
+          <button type="button" id="auto" class="btn btn-ghost btn-tight"><i data-icon="auto"></i><span data-t>Fit to this footage</span></button>
+          <button type="button" id="reset" class="btn btn-ghost btn-tight"><i data-icon="reset"></i><span data-t>As shot</span></button>
+        </div>
+      </div>
+
+      <!-- One control per slider, built by app.js from plan.js, so the
+           controls and the maths cannot end up as two different lists. -->
+      <div class="k-track" id="sliders"></div>
+
+      <section class="k-detail">
+        <div>
+          <p class="k-cap" data-t>This video</p>
+          <p class="name" id="video-name" tabindex="-1"></p>
+          <p class="hint mono" id="video-facts"></p>
+          <!-- With several videos or a folder in: which one the picture shows. -->
+          <div class="row spaced" id="video-nav" hidden>
+            <button type="button" id="prev" class="btn btn-ghost btn-tight" data-t>Previous</button>
+            <button type="button" id="next" class="btn btn-ghost btn-tight" data-t>Next</button>
+            <span class="pill" id="video-count"></span>
+          </div>
+        </div>
+        <div>
+          <p class="k-cap" data-t>What you see</p>
+          <p class="hint" id="stage-hint" data-t>This is your grade, drawn as you change it. Hold to compare (Space or Enter works too) shows the footage as shot.</p>
+          <p class="hint" id="auto-note" data-t>Fit to this footage measures the picture and puts the sliders where they would have to be for it. Everything stays adjustable from there.</p>
+          <p class="hint" id="batch-note" hidden></p>
+          <p class="hint" id="drop-note" role="status" hidden></p>
+          <p class="hint warn" id="notes" hidden></p>
+        </div>
+      </section>
+
+    </div>
+
+    <aside class="k-side" id="side">
+
+      <!-- Every setting in three tabs, so no group is hidden below a scroll
+           and Grade it stays at the foot in view. The LUT is in the first tab
+           rather than the studio's tray: the tray's 150 pixels were what
+           pushed the rest out of sight. app.js builds the tab row (Kit.tabs)
+           and shows one panel at a time. -->
+      <div class="k-side-settings" id="settings">
+        <div id="side-tabs" class="k-settings-tabs"></div>
+
+        <section class="k-section" id="panel-colour">
+          <div class="k-field">
+            <label for="lut" data-t>Conversion LUT</label>
+            <select id="lut"></select>
+            <p class="hint" id="lut-status" role="status"></p>
+            <p class="k-error" id="lut-error" role="alert" tabindex="-1" hidden></p>
+            <div class="row spaced">
+              <button type="button" id="pick-lut" class="btn btn-ghost btn-tight"><i data-icon="file"></i><span data-t>Choose a .cube file</span></button>
+            </div>
+            <p class="hint" data-t>It runs first, on the footage as recorded, because that is what a conversion LUT is built to be shown. The grade goes on after it.</p>
+          </div>
+          <div class="k-field">
+            <label for="cast" data-t>How strongly to correct colour</label>
+            <select id="cast"></select>
+            <p class="hint" id="cast-note"></p>
+          </div>
+        </section>
+
+        <section class="k-section" id="panel-look" hidden>
+          <div class="k-field">
+            <label for="look" data-t>Film look</label>
+            <select id="look"></select>
+            <p class="hint" id="look-note"></p>
+            <p class="hint" id="size-note" role="status" hidden></p>
+          </div>
+          <div class="k-field">
+            <label class="k-check"><input type="checkbox" id="full-grain"><span data-t>Write film grain at full quality</span></label>
+            <p class="hint" data-t>Film grain is noise, which takes a great deal of room. Normally its file is held to a few times the size of the original. Ticked, it is not, and can come out about sixteen times as big.</p>
+          </div>
+        </section>
+
+        <section class="k-section" id="panel-save" hidden>
+          <div class="k-field">
+            <label for="format" data-t>Save as</label>
+            <select id="format"></select>
+          </div>
+          <!-- Only with a folder in: its results go into a new folder beside it
+               unless this is ticked (kept through Kit.store). -->
+          <div class="k-field" id="where-field" hidden>
+            <label class="k-check"><input type="checkbox" id="beside"><span data-t>Save next to the originals instead</span></label>
+            <p class="hint" id="where-hint"></p>
+          </div>
+          <!-- Hidden by plan: switches.windowLossless, set in src/switches.js. -->
+          <div class="k-field" id="lossless-field" hidden>
+            <label class="k-check"><input type="checkbox" id="lossless"><span data-t>Lossless, for another program to read</span></label>
+            <p class="hint" data-t>Keeps every detail of the graded picture. The file comes out several times bigger than a normal one, and some players will not open it. Use it only when another program is going to work on the file next.</p>
+          </div>
+        </section>
+      </div>
+
+      <div class="k-export">
+        <button type="button" id="go" class="btn btn-primary btn-wide" data-t>Grade it</button>
+        <p class="k-error" id="error" role="alert" tabindex="-1" hidden></p>
+        <div id="run"></div>
+        <div class="k-export-after">
+          <button type="button" id="clear" class="linky linky-plain k-again" data-t>Start again</button>
+        </div>
+      </div>
+
+    </aside>
+  </div>
+
+</main>
+
+<!-- The family footer, filled in by app.js. -->
+<footer></footer>
+
+<!-- The order matters and is checked by a test. plan.js holds every number a
+     grade consists of; preview.js turns those numbers into shader uniforms and
+     looks plan.js up on the window at call time; app.js has no arithmetic of
+     its own. One copy of the maths, three consumers. -->
+<script src="../switches.js"></script>
+<script src="../plan.js"></script>
+<script src="../preview.js"></script>
+<script src="strings.js"></script>
+<script src="kit/kit.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

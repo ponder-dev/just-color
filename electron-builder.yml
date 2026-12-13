@@ -1,0 +1,131 @@
+# Shared across the family, then filled in. Everything not
+# marked below is settled across the family, and a change to it is drift rather
+# than a decision.
+#
+# Two things ride along beside the app rather than inside the asar, and both
+# have to: ffmpeg is spawned as a real executable, and the built-in LUT is read
+# off the disk by that same ffmpeg process. A child process cannot see inside
+# an asar, so a .cube packed into it would be a file the app can list and never
+# apply.
+
+appId: com.ponderdev.justcolor
+productName: "Just Color"
+copyright: Copyright © PonderDev
+
+directories:
+  output: dist
+  buildResources: build
+
+files:
+  - src/**/*
+  - package.json
+  # The skill the start screen's Copy skill hands over, read by main.
+  - agents/skills/**/*
+  # The GPL wants its terms travelling with the binary, not just sitting in
+  # the repo for whoever thinks to look.
+  - LICENSE
+  - THIRD-PARTY-NOTICES.md
+
+asar: true
+
+# No update feed. Downloaded once and left alone, so it must never phone home
+# looking for a newer version.
+publish: null
+
+mac:
+  category: public.app-category.video
+  icon: build/icon.icns
+  # One download that works on both chips, which is the promise the rest of
+  # the family makes. It costs a second Electron, which is the price of not
+  # asking people what is inside their computer.
+  target:
+    - target: dmg
+      arch: [universal]
+    # Just Tool Belt installs from the zip: a disk image cannot be mounted
+    # reliably from a background process.
+    - target: zip
+      arch: [universal]
+  # No version and no arch in any download name, so links on the site survive
+  # a release (CONTRACT.md section 7). Universal is the only mac build.
+  artifactName: JustColor-mac.${ext}
+  # Unsigned: a Developer ID costs more per year than a free app will make.
+  # Users get past Gatekeeper with right-click then Open.
+  identity: null
+  notarize: false
+  darkModeSupport: true
+  extraResources:
+    - from: vendor/ffmpeg
+      to: ffmpeg
+      filter: ["*-darwin-*"]
+    - from: luts
+      to: luts
+  # The universal merger refuses to guess what to do with a Mach-O binary that
+  # appears in both sub-builds. Ours are named by arch and both sub-builds
+  # carry the identical set, so take one copy through untouched rather than
+  # trying to lipo them into each other.
+  x64ArchFiles: "Contents/Resources/ffmpeg/*"
+
+dmg:
+  title: "Just Color"
+  # The version is never in the name: download links have to survive a
+  # release. Nor is the arch, since the one mac build is universal; a second
+  # mac build would need its own name, or it would overwrite this one.
+  artifactName: JustColor-mac.${ext}
+
+linux:
+  icon: build/icon.png
+  category: AudioVideo
+  synopsis: "Grade a video and give it a look"
+  target:
+    - target: AppImage
+      arch: [x64]
+    - target: tar.gz
+      arch: [x64]
+  # Set here too, or the tar.gz falls through to electron-builder's default
+  # name, which carries the version and breaks the download link.
+  artifactName: JustColor-linux-x86_64.${ext}
+  extraResources:
+    - from: vendor/ffmpeg
+      to: ffmpeg
+      filter: ["*-linux-*"]
+    - from: luts
+      to: luts
+
+appImage:
+  # AppImages are named by the machine word rather than the node word, which
+  # is what people expect to see on the download page.
+  artifactName: JustColor-linux-x86_64.${ext}
+
+win:
+  icon: build/icon.png
+  target:
+    - target: nsis
+      arch: [x64]
+    - target: portable
+      arch: [x64]
+    # Just Tool Belt installs from the zip: the portable exe unpacks itself to
+    # a temporary folder on every run, so it cannot be installed.
+    - target: zip
+      arch: [x64]
+  artifactName: JustColor-windows.${ext}
+  extraResources:
+    - from: vendor/ffmpeg
+      to: ffmpeg
+      filter: ["*-win32-*"]
+    - from: luts
+      to: luts
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  artifactName: JustColor-windows-setup.${ext}
+  shortcutName: "Just Color"
+
+portable:
+  artifactName: JustColor-windows-portable.${ext}
+
+# The static AppImage runtime: it needs no libfuse2, which a fresh Ubuntu 24.04 does not have,
+# and it builds on any machine.
+toolsets:
+  appimage: "1.0.3"

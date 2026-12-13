@@ -1,0 +1,5 @@
+SETTLED 2026-08-28: B won and is now the sheet's object red, #f45c62 to #e0384f.
+Kept on the bench as the record of why. A is the salmon it replaced: its problem
+was never hue but register, 100% saturation at 74% lightness is a pale warm in
+the same family as the accent, so the two blended despite sitting 36 degrees
+apart. B separates by going cooler AND 19 points darker.
