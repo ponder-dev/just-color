@@ -28,7 +28,6 @@
     "test:preview": "node scripts/electron.cjs test/preview.test.cjs",
     "test:pixels": "node scripts/electron.cjs test/pixelmatch.test.cjs",
     "test:switches": "node scripts/electron.cjs test/switches-window.test.cjs",
-    "test:all": "npm test && npm run test:window && npm run test:preview && npm run test:pixels && npm run test:switches",
     "fetch-ffmpeg": "node scripts/fetch-ffmpeg.mjs",
     "lut": "node scripts/make-lut.mjs",
     "licences": "node scripts/make-licenses.mjs",

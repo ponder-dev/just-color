@@ -156,7 +156,7 @@ jobs:
 
       # test:preview is not run here: it draws the grade on a real graphics
       # card, which a hosted runner does not have. Run it by hand before a
-      # release (npm run test:all).
+      # release (npm run test:preview).
       - name: The window, offscreen
         run: ${{ matrix.window }}
 

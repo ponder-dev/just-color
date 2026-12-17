@@ -176,7 +176,6 @@ files, and the licences screen says so too).
 npm test                 # the arithmetic, the safety rules, the LUT, the command line and its contract
 npm run test:window      # the window boots offscreen and renders
 npm run test:preview     # the preview draws a grade on a real graphics card
-npm run test:all         # all three
 ```
 
 The command-line and contract tests make their own short clips with ffmpeg
