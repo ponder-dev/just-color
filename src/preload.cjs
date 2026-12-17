@@ -70,6 +70,17 @@ contextBridge.exposeInMainWorld('justcolor', {
     return ipcRenderer.invoke('admit-dropped', paths);
   },
 
+  // Your turn in a flow (the kit's, kit/turn.cjs): the flow this window was opened for, and the answer.
+  turn: {
+    current: () => ipcRenderer.invoke('kit:turn-current'),
+    answer: (a) => ipcRenderer.invoke('kit:turn-answer', a),
+    onTurn: (cb) => {
+      const handler = (_e, info) => cb(info);
+      ipcRenderer.on('kit:turn', handler);
+      return () => ipcRenderer.removeListener('kit:turn', handler);
+    },
+  },
+
   // A URL for the page to put in a <video>, an <audio> or an <img>.
   // Synchronous because it is only string building: main decides whether it
   // will actually serve the file, and refuses anything that was not chosen.

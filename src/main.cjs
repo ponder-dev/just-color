@@ -48,6 +48,8 @@ const APP_VERSION = (() => {
 // tells it the language as it starts; until then it is English.
 const { language } = require('./kit/lang.cjs');
 const { offerMenuEntry } = require('./kit/desktop.cjs');
+// Your turn in a flow (CONTRACT.md section 13): the belt opens this window with files handed in.
+const { create: createTurn } = require('./kit/turn.cjs');
 const { family } = require('./kit/family.cjs');
 const words = language({
   ipcMain, shell,
@@ -236,6 +238,8 @@ function isChosen(p) {
 // Main's own record from gather, never the page's word, so a results folder is
 // always worked out from where the video really is.
 const gathered = new Map();
+// The flow the window was opened for, if any (set in registerHandlers, before the first window).
+let beltTurn = null;
 // Where the current run puts a folder's results: one results folder per folder
 // per run ("Holiday (graded)", then "Holiday (graded) 2" the next time).
 let placing = null;
@@ -411,7 +415,17 @@ function fitToScreen(opts) {
  * own window. Without that the test would be checking a renderer that has
  * nothing to talk to, and would miss a handler going missing here.
  */
-function registerHandlers() {
+function registerHandlers({ argv = process.argv } = {}) {
+  // Read before the first window is made. Files handed in go through the same
+  // door a dropped file does (they are chosen, then gathered by the page), and
+  // once the person says Done or Skip the window closes itself (a test keeps it open).
+  beltTurn = createTurn({
+    app, ipcMain, tool: 'justcolor', argv,
+    admit: (paths) => choose(paths.filter((p) => typeof p === 'string')).filter(isChosen),
+    getWindow: () => win,
+    afterAnswer: () => { if (process.env.JUST_TEST_NO_WINDOW !== '1') setTimeout(() => app.quit(), 1500); },
+  });
+
   // Nothing in this app navigates and nothing opens a second window of its
   // own, so both are refused rather than filtered. There is no allowlist to
   // get wrong if there is no allowlist.
@@ -604,6 +618,9 @@ function registerHandlers() {
     } catch (err) {
       // Not a file this window was given: fall back to the bare name.
     }
+    // In a flow the result goes into the flow's folder, under a free name, with no dialog.
+    const inTheFlow = beltTurn && beltTurn.outputFor(path.basename(suggestion));
+    if (inTheFlow) return inTheFlow;
     const r = await dialog.showSaveDialog(win, {
       defaultPath: suggestion,
       filters: plan.saveFilters(job && job.output && job.output.format),
@@ -633,6 +650,12 @@ function registerHandlers() {
       requireLut(job.lut);
 
       let folder = null;
+      // In a flow every result goes into the flow's folder, never beside the original or in a results folder.
+      if (!out && beltTurn && beltTurn.active) {
+        const video = fs.realpathSync(path.resolve(job.video));
+        const name = path.basename(plan.outputPathFor({ ...job, video, output: { ...(job.output || {}), dir: undefined } }, () => false));
+        out = beltTurn.outputFor(name);
+      }
       if (!out) {
         const video = fs.realpathSync(path.resolve(job.video));
         // The path as the walk found it, beside the folder as the walk named
@@ -777,4 +800,5 @@ if (process.env.JUST_TEST_NO_WINDOW !== '1') {
 module.exports = {
   registerHandlers, serveMedia, allowMedia, requireAllowed, mediaUrl, binary, guardClose, isGrading,
   WINDOW_OPTIONS, MEDIA_SCHEME,
+  turn: () => beltTurn,
 };

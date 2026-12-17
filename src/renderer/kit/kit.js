@@ -1,4 +1,4 @@
-/* PonderDev kit 1.2.0, built from kit/src. Do not edit: run bin/kit-sync. */
+/* PonderDev kit 1.3.0, built from kit/src. Do not edit: run bin/kit-sync. */
 'use strict';
 /* --- icons.js --- */
 /* kit icons: one set, drawn once, used by name in every Just tool (decided
@@ -971,6 +971,138 @@
   Kit.run = mount;
 })(window.Kit = window.Kit || {});
 
+/* --- parts/turn.js --- */
+/*
+ * kit part: "your turn" in a flow (CONTRACT.md section 13, kit 1.3.0). When the
+ * tool belt opens the tool for one step of a flow, a slim bar sits in the
+ * title strip: where this is ("Step 2 of 5 in Promo short"), what comes after,
+ * and two buttons, Done and Skip this step. Done hands back what the tool made
+ * in the flow's folder; Skip passes the files on as they were. The bar takes no
+ * room of its own (it lies over the title strip), so it can never push a
+ * setting out of sight. Outside a flow it does nothing and shows nothing.
+ *
+ *   const belt = Kit.turn({
+ *     bridge: api.turn,                 // { current, answer, onTurn }, from the preload (kit/turn.cjs)
+ *     onFiles: (paths, admitted) => addFiles(paths, admitted),   // the tool's own dropped-file path
+ *     onAnswered: () => {},             // optional: the answer is written (the window is about to close)
+ *   });
+ *   belt.made(path);      // a result now sits in the flow's folder: Done wakes up and reports it
+ *   belt.active;          // true while a flow is waiting on this window
+ *   belt.workDir;         // the folder results go in (main's outputFor gives a free name in it)
+ *
+ * The files arrive once, from main, which has already admitted them through
+ * the tool's own door; a page that reloads (a language switch) gets the bar
+ * back without them. The tool decides what "made a result" is and calls made().
+ */
+(function (Kit) {
+  // Kit.t (parts/lang.js) when it is loaded; the English, with its {slots} filled, when not
+  const fill = (s, v) => String(s).replace(/\{(\w+)\}/g, (m, k) => (v && k in v ? String(v[k]) : m));
+  const t = (s, v) => (Kit.t ? Kit.t(s, v) : fill(s, v));
+  const tn = Kit.tn || ((n, one, other, v) => fill(n === 1 ? one : other, { n, ...v }));
+
+  // The tools a flow can name, by id. A tool the list does not know is shown by its id, made readable.
+  const NAMES = {
+    justcut: 'Just Cut', justcolor: 'Just Color', justsound: 'Just Sound', justoverlay: 'Just Overlay', justcaption: 'Just Caption',
+    justsort: 'Just Sort', justicons: 'Just Icons', justmp3: 'Just MP3', justjpeg: 'Just JPEG', justfits: 'Just Fits',
+    justzip: 'Just Zip', justshots: 'Just Shots', justpreview: 'Just Preview',
+  };
+  const nameOf = (id) => NAMES[id] || String(id).replace(/^just/, 'Just ').replace(/\s+/g, ' ').trim();
+
+  const el = (tag, cls, text) => {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined) n.textContent = text;
+    return n;
+  };
+
+  Kit.turn = function turn(o = {}) {
+    const bridge = o.bridge || {};
+    const root = el('div', 'k-turn');
+    root.hidden = true;
+    root.setAttribute('role', 'region');
+    root.setAttribute('aria-label', t('Your turn in a flow'));
+    if (/Mac/i.test((navigator && (navigator.platform || navigator.userAgent)) || '')) root.classList.add('k-turn-mac');
+    const where = el('span', 'k-turn-where');
+    const next = el('span', 'k-turn-next');
+    next.setAttribute('aria-live', 'polite');
+    const actions = el('span', 'k-turn-actions');
+    const skip = el('button', 'btn btn-ghost k-turn-skip', t('Skip this step'));
+    skip.type = 'button';
+    const done = el('button', 'btn k-turn-done', t('Done'));
+    done.type = 'button';
+    done.disabled = true;
+    done.title = t('Make your result first. Skip passes the files on as they are.');
+    actions.append(skip, done);
+    root.append(where, next, actions);
+    (document.body || document.documentElement).prepend(root);
+
+    let info = null;
+    let made = [];
+    let sending = false;
+    let sent = false;
+    let failure = '';
+
+    const after = () => {
+      const rest = (info && info.rest) || [];
+      if (!rest.length) return t('This is the last step');
+      if (rest.length === 1) return t('Next: {tool}', { tool: nameOf(rest[0].tool) });
+      return tn(rest.length - 1, 'Next: {tool}, then {n} more step', 'Next: {tool}, then {n} more steps', { tool: nameOf(rest[0].tool) });
+    };
+    const paint = () => {
+      root.hidden = !info;
+      if (!info) return;
+      document.body.dataset.beltTurn = sent ? 'sent' : 'waiting';
+      where.textContent = t('Step {step} of {of} in {flow}', { step: info.step, of: info.of, flow: info.flow });
+      where.title = where.textContent;
+      next.textContent = failure || (sent ? t('The flow carries on.') : after());
+      next.classList.toggle('k-turn-bad', Boolean(failure));
+      actions.hidden = sent;
+      skip.disabled = sending;
+      done.disabled = sending || !made.length;
+    };
+
+    async function send(answer) {
+      if (!info || sending || sent) return;
+      sending = true; failure = ''; paint();
+      let r;
+      try { r = await bridge.answer(answer); } catch (e) { r = { ok: false }; }
+      sending = false;
+      if (r && r.ok) {
+        sent = true;
+        paint();
+        if (o.onAnswered) o.onAnswered(r);
+        return;
+      }
+      failure = r && r.code === 'outside' ? t('That result is not in the flow\'s folder, so it was not handed back.') : t('The flow could not be told. Try again.');
+      paint();
+    }
+    done.addEventListener('click', () => send({ status: 'done', outputs: made.slice() }));
+    skip.addEventListener('click', () => send({ status: 'skipped', outputs: [] }));
+
+    function show(i) {
+      if (!i || typeof i !== 'object') return;
+      // a page that reloaded (a language switch) keeps what its tool already made
+      info = i; if (!i.again) made = []; sending = false; sent = false; failure = '';
+      paint();
+      if (Array.isArray(i.files) && i.files.length && o.onFiles) o.onFiles(i.files.slice(), i.admitted || null, i);
+    }
+    if (bridge.current) Promise.resolve(bridge.current()).then(show).catch(() => {});
+    if (bridge.onTurn) bridge.onTurn(show);
+
+    return {
+      get active() { return Boolean(info) && !sent; },
+      get workDir() { return info && !sent ? info.workDir : null; },
+      get info() { return info; },
+      made(paths) {
+        for (const p of [].concat(paths || [])) if (typeof p === 'string' && p && !made.includes(p)) made.push(p);
+        paint();
+      },
+      buttons: { skip, done },
+      element: root,
+    };
+  };
+})(window.Kit = window.Kit || {});
+
 /* --- parts/veil.js --- */
 /* kit part: the drag veil.
  *
@@ -1224,4 +1356,4 @@
     };
   };
 })(window.Kit = window.Kit || {});
-window.Kit.VERSION = '1.2.0';
+window.Kit.VERSION = '1.3.0';

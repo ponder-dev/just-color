@@ -133,6 +133,9 @@ Kit.footer(document.querySelector('footer'), {
   onLicences: () => api.openLicences(),
 });
 Kit.icons();
+// Opened by a flow for one step: files handed in take the dropped-file path, a bar says where
+// this is, and Done and Skip answer (the kit's turn part). Outside a flow it does nothing.
+const belt = Kit.turn({ bridge: api.turn, onFiles: (paths) => intake(paths) });
 
 /** The job, in exactly the form the engine and the shader both take. */
 function job() {
@@ -1013,6 +1016,7 @@ async function startGrade() {
 
   if (r.ok) {
     state.outPath = r.path;
+    belt.made(r.path);   // in a flow, a result in the flow's folder wakes Done up
     // The name, not the whole path; the path is on the line for the asking, and
     // Show me the file opens the folder.
     // A name that says another kind than the Format was written as the name
@@ -1140,6 +1144,7 @@ async function gradeMany() {
       it.state = 'done';
       it.out = r.path;
       it.folder = r.folder || null;
+      belt.made(r.path);   // in a flow, each result in the flow's folder is reported
     } else {
       it.state = 'failed';
       it.note = shortReason(r.error);

@@ -1,4 +1,4 @@
-/* PonderDev kit 1.2.0, built from kit/src. Do not edit: run bin/kit-sync. */
+/* PonderDev kit 1.3.0, built from kit/src. Do not edit: run bin/kit-sync. */
 'use strict';
 /*
  * kit, main side: every Just tool window's frame (decided 2026-11-20).
@@ -111,7 +111,7 @@ function dress(win, platform = process.platform) {
 }
 
 /*
- * fitCheck (kit 1.2.0, decided 2026-12-08: "If you don't know to scroll, those
+ * fitCheck (kit 1.2.0; the flow bar check is 1.3.0; decided 2026-12-08: "If you don't know to scroll, those
  * options simply don't exist"): for a window test, with a file in and the
  * settings showing. At each [width, height] it opens every settings tab in
  * turn (a utility tool's settings show as one panel where they fit, with no
@@ -164,6 +164,12 @@ const FIT_PROBE = `(() => {
       cards.forEach((c, i) => (was[i] ? c.style.setProperty('display', was[i], priority[i]) : c.style.removeProperty('display')));
       document.scrollingElement.scrollTop = top;
     }
+  }
+  // The flow bar (kit 1.3.0) lies over the title strip: both its buttons must be whole inside the window, and the strip must not be taller than its own bar.
+  const turn = [...document.querySelectorAll('.k-turn')].filter(vis)[0];
+  if (turn) {
+    for (const b of turn.querySelectorAll('button')) { if (!vis(b)) continue; const r = b.getBoundingClientRect(); if (r.left < 0 || r.right > innerWidth + 1 || r.top < 0 || r.bottom > turn.getBoundingClientRect().bottom + 1) out.push('the flow bar button "' + b.textContent + '" is not wholly in view'); }
+    if (turn.scrollHeight - turn.clientHeight > 2) out.push('the flow bar is taller than its strip');
   }
   const main = [...document.querySelectorAll('.btn-primary')].filter(vis)[0];
   if (main) { const r = main.getBoundingClientRect(); if (r.top < 0 || r.bottom > innerHeight + 1) out.push('the main button is out of view (' + Math.round(r.top) + ' to ' + Math.round(r.bottom) + ' of ' + innerHeight + ')'); }
