@@ -98,11 +98,15 @@
 #run li { flex-wrap: wrap; }
 #run li > :nth-child(3) { white-space: normal; max-width: none; flex-basis: 100%; padding-left: 26px; overflow: visible; }
 
-/* The video tiles in the "This video" card: the tile (or one row of them
-   that scrolls sideways) on the left, the name and facts beside it, so the
-   card is no taller than it was and a folder of videos never grows it. */
-.video-card { display: grid; grid-template-columns: minmax(96px, max-content) minmax(0, 1fr); column-gap: var(--space-3); align-items: start; }
+/* The video tiles in the "This video" card. One video: its tile on the left,
+   the name and facts beside it, so the card is no taller than it was. Several
+   (.many): the name, facts and Previous/Next first, then the tiles in one
+   row that scrolls sideways under them, so the name always has the card's
+   whole width and a folder of videos never grows the card. */
+.video-card { display: grid; grid-template-columns: minmax(96px, max-content) minmax(120px, 1fr); column-gap: var(--space-3); align-items: start; }
 .video-card > :first-child { grid-column: 1 / -1; }
 .video-card > .video-tiles { grid-column: 1; grid-row: 2 / span 3; max-width: 220px; }
 .video-card > :not(:first-child):not(.video-tiles) { grid-column: 2; }
+.video-card.many > :not(:first-child) { grid-column: 1 / -1; }
+.video-card.many > .video-tiles { order: 1; grid-row: auto; max-width: none; margin-top: var(--space-2); }
 .video-tiles { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 96px; overflow-x: auto; padding: 2px 2px 4px; }

@@ -522,7 +522,7 @@ async function intake(paths) {
  * the first video of a run does: moving on to the next one keeps the grade, so
  * what was set is what every video gets.
  */
-async function showVideo(file, { fitNow = false } = {}) {
+async function showVideo(file, { fitNow = false, focusName = true } = {}) {
   fail('');
   state.video = file;
   state.outPath = null;
@@ -544,7 +544,7 @@ async function showVideo(file, { fitNow = false } = {}) {
   $('start').hidden = true;
   $('editor').hidden = false;
   // Focus lands somewhere the person can see it, not on a hidden start screen.
-  $('video-name').focus({ preventScroll: true });
+  if (focusName) $('video-name').focus({ preventScroll: true });
 
   let result;
   try {
@@ -608,12 +608,56 @@ function showBatch() {
 const tileInfo = new Map();   // path -> { url, duration }, once main has answered
 let tileSignature = '';
 let tileList = null;
+const tileQueue = [];         // paths waiting for their picture, two at a time
+let tilesRunning = 0;
+
+function tileEl(path) {
+  const i = state.videos.findIndex((v) => v.path === path);
+  return i < 0 ? null : $('video-tiles').querySelector(`.k-tile[data-id="${i}"]`);
+}
+
+// A picture that arrived: put it on its own tile, no rebuild of the row.
+function patchTile(path) {
+  const li = tileEl(path);
+  const info = tileInfo.get(path);
+  if (!li || !info) return;
+  const pic = li.querySelector('.k-tile-pic');
+  if (info.url && !pic.querySelector('img')) {
+    const img = document.createElement('img');
+    img.alt = ''; img.draggable = false; img.src = info.url;
+    pic.querySelector('.k-icon')?.remove();
+    pic.prepend(img);
+  }
+  if (info.duration && !pic.querySelector('.k-tile-badge')) {
+    const b = document.createElement('span');
+    b.className = 'k-tile-badge'; b.textContent = clock(info.duration);
+    pic.append(b);
+  }
+}
+
+function pumpTiles() {
+  while (tilesRunning < 2 && tileQueue.length) {
+    const path = tileQueue.shift();
+    tilesRunning++;
+    api.thumbnail(path).then((got) => {
+      tileInfo.set(path, { url: got && got.url, duration: got && got.duration });
+      patchTile(path);
+    }).catch(() => {}).finally(() => { tilesRunning--; pumpTiles(); });
+  }
+}
 
 function showTiles() {
   const list = $('video-tiles');
-  const sig = state.index + '\n' + state.videos.map((v) => v.path + (tileInfo.has(v.path) ? '+' : '')).join('\n');
-  if (sig === tileSignature) return;
+  const sig = state.videos.map((v) => v.path).join('\n');
+  if (sig === tileSignature && tileList) {
+    // Only the selection moved: mark it on the tiles that are there, so a
+    // tile with the keyboard focus keeps it, and keep it in view.
+    tileList.select(String(state.index), { silent: true });
+    list.querySelector('.k-tile[aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    return;
+  }
   tileSignature = sig;
+  $('video-card').classList.toggle('many', state.videos.length > 1);
   const items = state.videos.map((v, i) => {
     const info = tileInfo.get(v.path);
     return {
@@ -629,26 +673,25 @@ function showTiles() {
     onSelect: (id) => {
       const i = Number(id);
       if (i === state.index) return;
-      if (state.busy || state.measuring) { tileSignature = ''; showTiles(); return; }
-      moveTo(i);
+      if (state.busy || state.measuring) { tileList.select(String(state.index), { silent: true }); return; }
+      moveTo(i, { fromTiles: true });
     },
   });
-  state.videos.forEach((v) => {
-    if (tileInfo.has(v.path)) return;
-    tileInfo.set(v.path, { url: null, duration: null, asked: true });
-    api.thumbnail(v.path).then((got) => {
-      tileInfo.set(v.path, { url: got && got.url, duration: got && got.duration });
-      tileSignature = '';
-      if (state.videos.some((x) => x.path === v.path)) showTiles();
-    }).catch(() => {});
-  });
+  list.querySelector('.k-tile[aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  for (const v of state.videos) {
+    if (tileInfo.has(v.path)) continue;
+    tileInfo.set(v.path, { url: null, duration: null });
+    tileQueue.push(v.path);
+  }
+  pumpTiles();
 }
 
-async function moveTo(i) {
+async function moveTo(i, { fromTiles = false } = {}) {
   if (state.busy || state.measuring || i < 0 || i >= state.videos.length) return;
   state.index = i;
   showBatch();
-  const problem = await showVideo(state.videos[i].path);
+  // From the tiles, focus stays on the tile the keys are moving along.
+  const problem = await showVideo(state.videos[i].path, { focusName: !fromTiles });
   if (problem) fail(problem);
 }
 $('prev').addEventListener('click', () => moveTo(state.index - 1));
@@ -1255,6 +1298,7 @@ function startAgain() {
   state.videos = [];
   state.index = 0;
   tileSignature = '';
+  tileList = null;
   $('video-tiles').replaceChildren();
   state.stopped = null;
   state.touched = false;

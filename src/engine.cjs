@@ -404,15 +404,16 @@ function readLut(file) {
 
 // ---------- reading the video ----------
 
-function runCapture(bin, args) {
+function runCapture(bin, args, { timeout = 0 } = {}) {
   return new Promise((resolve) => {
     const child = spawn(bin, args, { windowsHide: true });
+    const timer = timeout ? setTimeout(() => child.kill(), timeout) : null;
     let out = '';
     let err = '';
     if (child.stdout) child.stdout.on('data', (c) => { out += c; });
     if (child.stderr) child.stderr.on('data', (c) => { err += c; });
-    child.on('error', () => resolve({ code: -1, out: '', err: '' }));
-    child.on('close', (code) => resolve({ code, out, err }));
+    child.on('error', () => { clearTimeout(timer); resolve({ code: -1, out: '', err: '' }); });
+    child.on('close', (code) => { clearTimeout(timer); resolve({ code, out, err }); });
   });
 }
 
@@ -422,7 +423,7 @@ function runCapture(bin, args) {
  * null, and never an error worth showing anybody: the tile keeps its icon.
  */
 async function thumbnail(bins, file, width = 240) {
-  const length = await runCapture(bins.ffprobe, ['-v', 'error', '-show_entries', 'format=duration', '-of', 'default=nw=1:nk=1', file]);
+  const length = await runCapture(bins.ffprobe, ['-v', 'error', '-show_entries', 'format=duration', '-of', 'default=nw=1:nk=1', file], { timeout: 10000 });
   const duration = length.code === 0 && Number.isFinite(parseFloat(length.out)) ? parseFloat(length.out) : null;
   const at = duration ? Math.min(duration * 0.1, 5) : 0;
   const jpeg = await new Promise((resolve) => {

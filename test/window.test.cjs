@@ -799,6 +799,65 @@ app.whenReady().then(async () => {
     if (list(results).join(',') !== 'a-graded.mp4,sub,sub/b-graded.mp4') problems.push('the results folder should hold a-graded.mp4 and sub/b-graded.mp4: ' + list(results).join(', '));
     if (list(folder).join(',') !== before.join(',')) problems.push('the folder itself was changed: ' + list(folder).join(', '));
 
+    // Eight videos at the smallest window: the name keeps a sane width, Previous
+    // and Next stay in the card, and the arrow keys walk the tiles one by one.
+    {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const eight = path.join(work, 'Eight clips');
+      fs.mkdirSync(eight);
+      for (let i = 1; i <= 8; i++) makeClip(path.join(eight, `black-lagoon-sunset-take-${String(i).padStart(2, '0')}.mp4`));
+      await win.webContents.executeJavaScript(`document.getElementById('again').click()`);
+      await drop(eight);
+      await waitFor(`/ by /.test(document.getElementById('video-facts').textContent)`);
+      const O8 = main.WINDOW_OPTIONS;
+      const was8 = win.getContentSize();
+      const least8 = win.getMinimumSize();
+      win.setMinimumSize(320, 320);
+      win.setContentSize(O8.minWidth, O8.minHeight);
+      await wait(400);
+      try {
+        const lay = await win.webContents.executeJavaScript(`(() => {
+          const r = (sel) => document.querySelector(sel).getBoundingClientRect();
+          const card = r('.k-detail'), main = r('.k-studio-main'), prev = r('#prev'), next = r('#next'), name = r('#video-name');
+          return { tiles: document.querySelectorAll('#video-tiles .k-tile').length, nameWidth: Math.round(name.width), prevBottom: Math.round(prev.bottom), nextBottom: Math.round(next.bottom), cardBottom: Math.round(card.bottom), mainBottom: Math.round(main.bottom), view: innerHeight, cardHeight: Math.round(card.height) };
+        })()`);
+        if (lay.tiles !== 8) problems.push('eight videos should be eight tiles: ' + JSON.stringify(lay));
+        if (lay.nameWidth < 120) problems.push('with eight videos the name column is squeezed: ' + JSON.stringify(lay));
+        if (lay.prevBottom > lay.cardBottom || lay.nextBottom > lay.cardBottom || lay.nextBottom > lay.mainBottom || lay.nextBottom > lay.view) problems.push('with eight videos Previous and Next should be inside the card and in view: ' + JSON.stringify(lay));
+        // Two ArrowRight presses, from the keyboard, move two videos, with the focus kept on the tiles.
+        await win.webContents.executeJavaScript(`document.querySelector('#video-tiles .k-tile[aria-selected="true"]').focus()`);
+        const press = async (key) => {
+          win.webContents.sendInputEvent({ type: 'keyDown', keyCode: key });
+          win.webContents.sendInputEvent({ type: 'keyUp', keyCode: key });
+          await wait(300);
+        };
+        await press('Right');
+        await waitFor(`document.getElementById('video-count').textContent === '2 of 8' && /by/.test(document.getElementById('video-facts').textContent)`);
+        await press('Right');
+        await waitFor(`document.getElementById('video-count').textContent === '3 of 8' && /by/.test(document.getElementById('video-facts').textContent)`);
+        const keys = await win.webContents.executeJavaScript(`(() => {
+          const li = document.activeElement;
+          const sel = document.querySelector('#video-tiles .k-tile[aria-selected="true"]');
+          const l = document.getElementById('video-tiles').getBoundingClientRect(), t = sel.getBoundingClientRect();
+          return { count: document.getElementById('video-count').textContent, name: document.getElementById('video-name').textContent, focusIsTile: !!li.closest && !!li.closest('#video-tiles'), focusId: li.dataset && li.dataset.id, selId: sel.dataset.id, inView: t.left >= l.left - 1 && t.right <= l.right + 1 };
+        })()`);
+        if (keys.count !== '3 of 8' || keys.name !== 'black-lagoon-sunset-take-03.mp4' || !keys.focusIsTile || keys.focusId !== keys.selId) problems.push('two ArrowRight presses should move two videos and keep the focus on the tile: ' + JSON.stringify(keys));
+        // Next walks the row on: the selected tile is scrolled into view.
+        await win.webContents.executeJavaScript(`(async () => { for (let i = 0; i < 6; i++) { document.getElementById('next').click(); for (let k = 0; k < 80 && document.getElementById('video-count').textContent !== (4 + i) + ' of 8'; k++) await new Promise((r) => setTimeout(r, 50)); for (let k = 0; k < 80 && !/ by /.test(document.getElementById('video-facts').textContent); k++) await new Promise((r) => setTimeout(r, 50)); } })()`);
+        await wait(300);
+        const shown = await win.webContents.executeJavaScript(`(() => {
+          const sel = document.querySelector('#video-tiles .k-tile[aria-selected="true"]');
+          const l = document.getElementById('video-tiles').getBoundingClientRect(), t = sel.getBoundingClientRect();
+          return { count: document.getElementById('video-count').textContent, inView: t.left >= l.left - 1 && t.right <= l.right + 1, imgs: document.querySelectorAll('#video-tiles .k-tile-pic img').length };
+        })()`);
+        if (shown.count !== '8 of 8' || !shown.inView) problems.push('the selected tile should be scrolled into view after Next: ' + JSON.stringify(shown));
+      } finally {
+        win.setMinimumSize(...least8);
+        win.setContentSize(...was8);
+        await wait(300);
+      }
+    }
+
     // The same folder again goes into a new folder, never into the first, and
     // the parent dropped whole takes Beach day's videos once, not its results.
     await win.webContents.executeJavaScript(`document.getElementById('again').click()`);
