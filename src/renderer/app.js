@@ -594,7 +594,54 @@ function showBatch() {
   $('video-count').textContent = t('{index} of {count}', { index: Kit.num(state.index + 1), count: Kit.num(n) });
   $('prev').disabled = state.busy || state.measuring || state.index === 0;
   $('next').disabled = state.busy || state.measuring || state.index === n - 1;
+  showTiles();
   whereField();
+}
+
+/*
+ * The picture tiles: one for the video being graded, one each when there are
+ * several, the current one selected. A tile's picture and length come from
+ * main (a frame grabbed with ffmpeg, kept), so a tile is the icon until they
+ * are in and the window never waits for them. Drawn again only when the list
+ * or the selection changed, so a button press does not flicker the pictures.
+ */
+const tileInfo = new Map();   // path -> { url, duration }, once main has answered
+let tileSignature = '';
+let tileList = null;
+
+function showTiles() {
+  const list = $('video-tiles');
+  const sig = state.index + '\n' + state.videos.map((v) => v.path + (tileInfo.has(v.path) ? '+' : '')).join('\n');
+  if (sig === tileSignature) return;
+  tileSignature = sig;
+  const items = state.videos.map((v, i) => {
+    const info = tileInfo.get(v.path);
+    return {
+      id: String(i),
+      caption: v.path.split(/[\\/]/).pop(),
+      badge: info && info.duration ? clock(info.duration) : '',
+      src: info && info.url ? info.url : undefined,
+      icon: 'film',
+    };
+  });
+  tileList = Kit.tiles.render(list, items, {
+    selected: String(state.index),
+    onSelect: (id) => {
+      const i = Number(id);
+      if (i === state.index) return;
+      if (state.busy || state.measuring) { tileSignature = ''; showTiles(); return; }
+      moveTo(i);
+    },
+  });
+  state.videos.forEach((v) => {
+    if (tileInfo.has(v.path)) return;
+    tileInfo.set(v.path, { url: null, duration: null, asked: true });
+    api.thumbnail(v.path).then((got) => {
+      tileInfo.set(v.path, { url: got && got.url, duration: got && got.duration });
+      tileSignature = '';
+      if (state.videos.some((x) => x.path === v.path)) showTiles();
+    }).catch(() => {});
+  });
 }
 
 async function moveTo(i) {
@@ -1207,6 +1254,8 @@ function startAgain() {
   state.outPath = null;
   state.videos = [];
   state.index = 0;
+  tileSignature = '';
+  $('video-tiles').replaceChildren();
   state.stopped = null;
   state.touched = false;
   state.measuring = false;

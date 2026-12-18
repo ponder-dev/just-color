@@ -2,10 +2,11 @@
   "_about": {
     "language": "Japanese",
     "machine": true,
-    "date": "2026-12-07",
-    "run": 55,
+    "date": "2026-12-18",
+    "run": null,
     "glossary": 2,
-    "note": "Machine translated, checked back by a second reading. Corrections welcome."
+    "note": "Machine translated, checked back by a second reading. Corrections welcome.",
+    "reused": 1
   },
   "\"{grade}\" is not a grade.": "「{grade}」は有効なグレーディングではありません。",
   "\"{look}\" is not one of the looks, so the picture will be left as graded.": "「{look}」はどのルックにも当てはまらないため、グレーディングしたままの映像になります。",
@@ -163,6 +164,7 @@
   "This video could not be measured, so nothing was fitted. The sliders are as they were.": "この動画は測定できなかったため、補正していません。スライダーはそのままです。",
   "Tint": "ティント",
   "VHS tape": "VHSテープ",
+  "Videos": "動画",
   "Warmer towards orange, cooler towards blue. Press 0 or Delete to put it back to 0.": "オレンジ寄りで暖かく、ブルー寄りで涼しくします。0キーかDeleteキーで0に戻せます。",
   "What you see": "プレビュー",
   "Windows keeps that name for itself. Pick another name for the file.": "その名前はWindowsで予約されています。別のファイル名を指定してください。",

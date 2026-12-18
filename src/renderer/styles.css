@@ -97,3 +97,13 @@
    by the kit part's classes. */
 #run li { flex-wrap: wrap; }
 #run li > :nth-child(3) { white-space: normal; max-width: none; flex-basis: 100%; padding-left: 26px; overflow: visible; }
+
+/* The video tiles in the "This video" card: the tile (or one row of them
+   that scrolls sideways) on the left, the name and facts beside it, so the
+   card is no taller than it was and a folder of videos never grows it. */
+.video-card { display: grid; grid-template-columns: minmax(96px, max-content) minmax(0, 1fr); column-gap: var(--space-3); align-items: start; }
+.video-card > .k-cap { grid-column: 1 / -1; }
+.video-card > .video-tiles { grid-column: 1; grid-row: 2 / span 3; max-width: 220px; }
+.video-card > :not(.k-cap):not(.video-tiles) { grid-column: 2; }
+.video-tiles { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 96px; overflow-x: auto; padding: 2px 2px 4px; }
+.video-tiles .k-tile-caption { -webkit-line-clamp: 1; line-clamp: 1; }

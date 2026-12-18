@@ -2,10 +2,11 @@
   "_about": {
     "language": "Spanish (neutral, for Spain and Latin America)",
     "machine": true,
-    "date": "2026-12-07",
-    "run": 55,
+    "date": "2026-12-18",
+    "run": null,
     "glossary": 2,
-    "note": "Machine translated, checked back by a second reading. Corrections welcome."
+    "note": "Machine translated, checked back by a second reading. Corrections welcome.",
+    "reused": 1
   },
   "\"{grade}\" is not a grade.": "\"{grade}\" no es una corrección válida.",
   "\"{look}\" is not one of the looks, so the picture will be left as graded.": "\"{look}\" no es uno de los aspectos disponibles, así que la imagen se quedará solo con la corrección.",
@@ -179,6 +180,7 @@
   "This video could not be measured, so nothing was fitted. The sliders are as they were.": "No se pudo medir este video, así que no se ajustó nada. Los controles siguen como estaban.",
   "Tint": "Matiz",
   "VHS tape": "Cinta VHS",
+  "Videos": "Videos",
   "Warmer towards orange, cooler towards blue. Press 0 or Delete to put it back to 0.": "Más cálido hacia el naranja, más frío hacia el azul. Pulsa 0 o Delete para volver a 0.",
   "What you see": "Lo que ves",
   "Windows keeps that name for itself. Pick another name for the file.": "Windows reserva ese nombre para sí mismo. Elige otro nombre para el archivo.",

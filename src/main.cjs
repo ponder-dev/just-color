@@ -603,6 +603,18 @@ function registerHandlers({ argv = process.argv } = {}) {
     return measurements;
   });
 
+  // A picture and the length for a video's tile: only for a video the person
+  // chose, and kept, so a tile drawn again does not run ffmpeg again.
+  const thumbs = new Map();
+  ipcMain.handle('thumbnail', async (_e, file) => {
+    requireAllowed([file]);
+    if (!thumbs.has(file)) {
+      const got = await engine.thumbnail({ ffprobe: binary('ffprobe'), ffmpeg: binary('ffmpeg') }, file);
+      thumbs.set(file, { url: got.jpeg ? 'data:image/jpeg;base64,' + got.jpeg.toString('base64') : null, duration: got.duration });
+    }
+    return thumbs.get(file);
+  });
+
   ipcMain.handle('choose-output', async (_e, defaultName, job) => {
     // The page cannot see the disk, so its suggestion is only a name and may
     // be taken already. Here the name is worked out against what exists, in

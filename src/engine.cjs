@@ -417,6 +417,34 @@ function runCapture(bin, args) {
 }
 
 /*
+ * A small picture of the video for its tile, and its length for the badge: a
+ * JPEG grabbed a little way in, and the duration in seconds. Either can be
+ * null, and never an error worth showing anybody: the tile keeps its icon.
+ */
+async function thumbnail(bins, file, width = 240) {
+  const length = await runCapture(bins.ffprobe, ['-v', 'error', '-show_entries', 'format=duration', '-of', 'default=nw=1:nk=1', file]);
+  const duration = length.code === 0 && Number.isFinite(parseFloat(length.out)) ? parseFloat(length.out) : null;
+  const at = duration ? Math.min(duration * 0.1, 5) : 0;
+  const jpeg = await new Promise((resolve) => {
+    const args = ['-v', 'error', '-ss', at.toFixed(2), '-i', file, '-frames:v', '1',
+      '-vf', `scale=${Math.round(width)}:-2`, '-f', 'image2pipe', '-c:v', 'mjpeg', '-q:v', '6', '-'];
+    let child;
+    try { child = spawn(bins.ffmpeg, args, { windowsHide: true }); } catch (e) { return resolve(null); }
+    const parts = [];
+    let size = 0;
+    const timer = setTimeout(() => child.kill(), 10000);
+    child.stdout.on('data', (b) => { size += b.length; if (size > 2e6) return child.kill(); parts.push(b); });
+    child.stderr.on('data', () => {});
+    child.on('error', () => { clearTimeout(timer); resolve(null); });
+    child.on('close', (code) => {
+      clearTimeout(timer);
+      resolve(code === 0 && size > 0 && size <= 2e6 ? Buffer.concat(parts) : null);
+    });
+  });
+  return { jpeg, duration };
+}
+
+/*
  * Why a file could not be read, in a sentence a person can use. ffprobe's own
  * lines carry a demuxer tag and a memory address ("[mov,mp4,... @ 0x1234] moov
  * atom not found"), which change every run and mean nothing to anyone, so none
@@ -881,6 +909,7 @@ module.exports = {
   readLut,
   probeStats,
   probe,
+  thumbnail,
   checkLut,
   soundRefused,
   render,

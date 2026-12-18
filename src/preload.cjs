@@ -109,6 +109,7 @@ contextBridge.exposeInMainWorld('justcolor', {
   readLut: (file) => ipcRenderer.invoke('read-lut', file),
 
   probe: (video, lut) => ipcRenderer.invoke('probe', { video, lut }),
+  thumbnail: (video) => ipcRenderer.invoke('thumbnail', video),
   chooseOutput: (defaultName, job) => ipcRenderer.invoke('choose-output', defaultName, job),
   // out: the file the Save window chose, for one video on its own. Without it
   // main works the name out: beside the video, or in a folder's results folder.

@@ -76,7 +76,7 @@ const BRIDGE = [
   'language', 'translationMistake', 'openSibling', 'reloadWindow',
   'version', 'openSite', 'openLicences', 'revealFile', 'skillText', 'openHowItWorks', 'admitDropped', 'fileUrl',
   'pickVideo', 'pickFolder', 'folderButton', 'gather', 'pickLut', 'listLuts', 'readLut',
-  'probe', 'chooseOutput', 'grade', 'cancelGrade', 'onProgress',
+  'probe', 'thumbnail', 'chooseOutput', 'grade', 'cancelGrade', 'onProgress',
   // Your turn in a flow (the kit's, kit/turn.cjs): an object of three functions.
   'turn',
 ];
@@ -744,6 +744,16 @@ app.whenReady().then(async () => {
     if (!many.prev || many.next) problems.push('Previous should be off on the first video and Next on: ' + JSON.stringify(many));
     if (many.note !== 'The sliders, the LUT, the look and the format go on all 3 videos. Fit to this footage measures the one you are looking at.') problems.push('the all-videos note is wrong: ' + many.note);
     if (!many.field || many.ticked || many.hint !== 'Otherwise they go in a new folder beside it, Beach day (graded), and the folder itself is left as it is.') problems.push('the Save next to the originals setting is wrong with a folder in: ' + JSON.stringify(many));
+
+    // The videos are picture tiles, the current one selected; a tile gets its frame and length.
+    const tiles = await win.webContents.executeJavaScript(`(async () => {
+      const $ = (id) => document.getElementById(id);
+      for (let i = 0; i < 80 && document.querySelectorAll('#video-tiles .k-tile-pic img').length < 2; i++) await new Promise((r) => setTimeout(r, 100));
+      const lis = [...document.querySelectorAll('#video-tiles .k-tile')];
+      return { n: lis.length, sel: lis.map((l) => l.getAttribute('aria-selected')), imgs: document.querySelectorAll('#video-tiles .k-tile-pic img').length, badge: !!document.querySelector('#video-tiles .k-tile-badge') && document.querySelector('#video-tiles .k-tile-badge').textContent, cap: lis[0] && lis[0].querySelector('.k-tile-caption').textContent };
+    })()`);
+    if (tiles.n !== 3 || tiles.sel[0] !== 'true' || tiles.sel[1] !== 'false' || tiles.cap !== 'a.mp4') problems.push('a folder of 3 should show 3 tiles with the first selected: ' + JSON.stringify(tiles));
+    if (tiles.imgs < 1 || !tiles.badge) problems.push('a video tile should get its frame and its length: ' + JSON.stringify(tiles));
 
     // Moving on keeps the grade, and an unreadable video says so.
     const moved = await win.webContents.executeJavaScript(`(async () => {
