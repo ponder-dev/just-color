@@ -167,7 +167,7 @@ credits** in the footer.
 `npm run licences` regenerates that screen from those files, and the build
 scripts run it first so a stale one cannot ship.
 
-Built with kit 1.3.0, the parts every Just tool shares (`kit.lock` says which
+Built with kit 1.4.0, the parts every Just tool shares (`kit.lock` says which
 files, and the licences screen says so too).
 
 ## Tests

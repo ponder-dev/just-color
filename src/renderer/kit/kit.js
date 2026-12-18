@@ -1,4 +1,4 @@
-/* PonderDev kit 1.3.0, built from kit/src. Do not edit: run bin/kit-sync. */
+/* PonderDev kit 1.4.0, built from kit/src. Do not edit: run bin/kit-sync. */
 'use strict';
 /* --- icons.js --- */
 /* kit icons: one set, drawn once, used by name in every Just tool (decided
@@ -600,6 +600,133 @@
     return { set };
   };
 })(window.Kit = window.Kit || {});
+
+/* --- parts/tiles.js --- */
+/* kit part: picture tiles, the tray or list of items in a studio tool.
+ *
+ *   const tiles = Kit.tiles.render(listEl, items, { onSelect, picture, selected, onOpen, decorate });
+ *
+ * items: [{ id, caption, badge, src, icon, note, title, pending, lifted }]
+ *   id       a string, what onSelect is told
+ *   caption  one line under the picture (ellipsizes; two lines in a long language)
+ *   badge    small text over the picture's corner, such as a duration
+ *   src      a picture's url (an img); or leave it out and draw it with
+ *   picture  (box, item) => void, called with the picture box to draw into: a
+ *            canvas, an svg (give it class k-tile-art), an audio waveform. It
+ *            may return a node to put there. With neither, item.icon names a
+ *            kit icon as the stand-in (default 'photo').
+ * options: onSelect(id, item), onOpen(id, item) on double-click or Enter on the
+ *   selected tile, selected (an id), decorate(li, item) to add a tool's own
+ *   buttons (inside a .k-tile-actions) or drag handling.
+ * Returns { select(id), selected(), items(), el }. Calling render again on the
+ * same list redraws it and keeps the selection. An empty list hides itself
+ * (:empty). Arrow keys move the selection, Home and End go to the ends,
+ * Enter and Space select (Enter on a selected tile opens it).
+ */
+(function (Kit) {
+  Kit.tiles = {
+    render(list, items, opts = {}) {
+      const { onSelect, onOpen, picture, decorate } = opts;
+      const state = list.__kTiles || (list.__kTiles = { selected: null, opts: {}, items: [] });
+      state.opts = opts; state.items = items;
+      if (opts.selected !== undefined) state.selected = opts.selected;
+      list.classList.add('k-tiles');
+      list.setAttribute('role', 'listbox');
+      list.replaceChildren();
+      const lis = [];
+      for (const item of items) {
+        const li = document.createElement('li');
+        li.className = 'k-tile' + (item.pending ? ' k-pending' : '') + (item.lifted ? ' k-lifted' : '');
+        li.setAttribute('role', 'option');
+        li.dataset.id = String(item.id);
+        if (item.title || item.caption) li.title = item.title || item.caption;
+        const pic = document.createElement('div');
+        pic.className = 'k-tile-pic';
+        const draw = item.picture || picture;
+        if (item.src) {
+          const img = document.createElement('img');
+          img.alt = ''; img.src = item.src; img.draggable = false;
+          pic.append(img);
+        } else if (draw) {
+          const made = draw(pic, item);
+          if (made && made.nodeType) pic.append(made);
+        } else if (Kit.icon) {
+          pic.append(Kit.icon(item.icon || 'photo'));
+        }
+        if (item.badge) {
+          const b = document.createElement('span');
+          b.className = 'k-tile-badge'; b.textContent = item.badge;
+          pic.append(b);
+        }
+        const cap = document.createElement('p');
+        cap.className = 'k-tile-caption'; cap.textContent = item.caption == null ? '' : item.caption;
+        li.append(pic, cap);
+        if (item.note) {
+          const n = document.createElement('p');
+          n.className = 'k-tile-note'; n.textContent = item.note;
+          li.append(n);
+        }
+        if (decorate) decorate(li, item);
+        list.append(li);
+        lis.push(li);
+      }
+      const mark = () => {
+        let any = null;
+        for (const li of lis) {
+          const on = li.dataset.id === String(state.selected) && !li.classList.contains('k-pending');
+          li.setAttribute('aria-selected', String(on));
+          if (on) any = li;
+        }
+        // one tab stop: the selected tile, else the first
+        const stop = any || lis.find((l) => !l.classList.contains('k-pending')) || null;
+        for (const li of lis) li.tabIndex = li === stop ? 0 : -1;
+      };
+      const select = (id, { focus = false, silent = false } = {}) => {
+        const li = lis.find((l) => l.dataset.id === String(id));
+        if (!li || li.classList.contains('k-pending')) return;
+        state.selected = li.dataset.id;
+        mark();
+        if (focus) li.focus();
+        if (!silent && state.opts.onSelect) state.opts.onSelect(li.dataset.id, items.find((i) => String(i.id) === li.dataset.id));
+      };
+      mark();
+      if (!list.__kTilesWired) {
+        list.__kTilesWired = true;
+        const live = () => [...list.children].filter((l) => !l.classList.contains('k-pending'));
+        const itemOf = (li) => (list.__kTiles.items || []).find((i) => String(i.id) === li.dataset.id);
+        list.addEventListener('click', (e) => {
+          const li = e.target.closest('.k-tile');
+          if (li && list.contains(li) && !e.target.closest('.k-tile-actions')) list.__kTilesSelect(li.dataset.id);
+        });
+        list.addEventListener('dblclick', (e) => {
+          const li = e.target.closest('.k-tile');
+          const o = list.__kTiles.opts;
+          if (li && o.onOpen && !li.classList.contains('k-pending') && !e.target.closest('.k-tile-actions')) o.onOpen(li.dataset.id, itemOf(li));
+        });
+        list.addEventListener('keydown', (e) => {
+          const li = e.target.closest('.k-tile');
+          if (!li || e.target !== li) return;
+          const all = live(), at = all.indexOf(li);
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            const o = list.__kTiles.opts;
+            if (e.key === 'Enter' && li.getAttribute('aria-selected') === 'true' && o.onOpen) o.onOpen(li.dataset.id, itemOf(li));
+            else list.__kTilesSelect(li.dataset.id);
+            return;
+          }
+          const cols = Math.max(1, getComputedStyle(list).gridTemplateColumns.split(' ').filter(Boolean).length);
+          const to = { ArrowRight: at + 1, ArrowLeft: at - 1, ArrowDown: at + cols, ArrowUp: at - cols, Home: 0, End: all.length - 1 }[e.key];
+          if (to === undefined) return;
+          e.preventDefault();
+          const next = all[Math.min(all.length - 1, Math.max(0, to))];
+          if (next) list.__kTilesSelect(next.dataset.id, { focus: true });
+        });
+      }
+      list.__kTilesSelect = select;
+      return { select, selected: () => state.selected, items: () => state.items, el: list };
+    },
+  };
+})(window.Kit);
 
 /* --- parts/overlays.js --- */
 /* kit part: tabs and the popup menu. Dialogs need no script: a <dialog
@@ -1356,4 +1483,4 @@
     };
   };
 })(window.Kit = window.Kit || {});
-window.Kit.VERSION = '1.3.0';
+window.Kit.VERSION = '1.4.0';

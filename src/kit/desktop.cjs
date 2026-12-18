@@ -1,4 +1,4 @@
-/* PonderDev kit 1.3.0, built from kit/src. Do not edit: run bin/kit-sync. */
+/* PonderDev kit 1.4.0, built from kit/src. Do not edit: run bin/kit-sync. */
 'use strict';
 /*
  * kit, main side: a Linux AppImage puts itself in the applications menu, once
