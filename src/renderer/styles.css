@@ -74,7 +74,7 @@
    sliders need (the kit's 142 is for Cut's blocks), so the strip under them fits
    whole too, with nothing to scroll in either column. */
 @media (max-height: 700px) {
-  #editor { --frame-vh: 23vh; --track-min: 122px; }
+  #editor { --frame-vh: 22vh; --track-min: 122px; }
 }
 
 /* While a run's card shows, the side scrolls as a whole (the kit's rule), and

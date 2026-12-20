@@ -1,4 +1,4 @@
-/* PonderDev kit 1.4.1, built from kit/src. Do not edit: run bin/kit-sync. */
+/* PonderDev kit 1.4.2, built from kit/src. Do not edit: run bin/kit-sync. */
 'use strict';
 /* --- icons.js --- */
 /* kit icons: one set, drawn once, used by name in every Just tool (decided
@@ -1131,7 +1131,7 @@
   const NAMES = {
     justcut: 'Just Cut', justcolor: 'Just Color', justsound: 'Just Sound', justoverlay: 'Just Overlay', justcaption: 'Just Caption',
     justsort: 'Just Sort', justicons: 'Just Icons', justmp3: 'Just MP3', justjpeg: 'Just JPEG', justfits: 'Just Fits',
-    justzip: 'Just Zip', justshots: 'Just Shots', justpreview: 'Just Preview',
+    justzip: 'Just Zip', justshots: 'Just Shots', justpeek: 'Just Peek',
   };
   const nameOf = (id) => NAMES[id] || String(id).replace(/^just/, 'Just ').replace(/\s+/g, ' ').trim();
 
@@ -1483,4 +1483,4 @@
     };
   };
 })(window.Kit = window.Kit || {});
-window.Kit.VERSION = '1.4.1';
+window.Kit.VERSION = '1.4.2';

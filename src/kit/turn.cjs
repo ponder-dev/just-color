@@ -1,4 +1,4 @@
-/* PonderDev kit 1.4.1, built from kit/src. Do not edit: run bin/kit-sync. */
+/* PonderDev kit 1.4.2, built from kit/src. Do not edit: run bin/kit-sync. */
 'use strict';
 /*
  * kit, main side: "your turn" in a flow (CONTRACT.md section 13, kit 1.3.0).

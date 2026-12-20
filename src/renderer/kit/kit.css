@@ -1,4 +1,4 @@
-/* PonderDev kit 1.4.1, built from kit/src. Do not edit: run bin/kit-sync. */
+/* PonderDev kit 1.4.2, built from kit/src. Do not edit: run bin/kit-sync. */
 /* --- tokens.css --- */
 /* kit tokens: every value a Just tool may use. A tool's own CSS uses these
  * through var(--...) and never a colour, font or radius of its own; the kit
@@ -638,7 +638,8 @@ li[data-q="failed"] .k-q-note { color: var(--bad); }
 .k-mark { color: var(--text); }
 .k-mark b { font-weight: 700; color: var(--brand); }
 .k-footer .k-footer-lang {
-  padding: 3px 8px; border: 1px solid var(--line); border-radius: var(--radius-sm);
+  /* the negative margin takes back the padding and border, so the footer is no taller than before */
+  margin: -4px 0; padding: 3px 8px; border: 1px solid var(--line); border-radius: var(--radius-sm);
   cursor: pointer; transition: background .12s, border-color .12s, color .12s;
 }
 .k-footer .k-footer-lang:hover { background: var(--panel-2); border-color: var(--accent); color: var(--text); }
