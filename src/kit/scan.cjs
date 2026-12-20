@@ -1,4 +1,4 @@
-/* PonderDev kit 1.4.0, built from kit/src. Do not edit: run bin/kit-sync. */
+/* PonderDev kit 1.4.1, built from kit/src. Do not edit: run bin/kit-sync. */
 'use strict';
 /*
  * The family's intake for several files or a folder (decided 2026-11-20:
@@ -102,4 +102,4 @@ function resultDir(file, into) {
 }
 
 module.exports = { scan, resultsFolder, resultDir };
-module.exports.VERSION = '1.4.0';
+module.exports.VERSION = '1.4.1';

@@ -1,4 +1,4 @@
-/* PonderDev kit 1.4.0, built from kit/src. Do not edit: run bin/kit-sync. */
+/* PonderDev kit 1.4.1, built from kit/src. Do not edit: run bin/kit-sync. */
 /* --- tokens.css --- */
 /* kit tokens: every value a Just tool may use. A tool's own CSS uses these
  * through var(--...) and never a colour, font or radius of its own; the kit
@@ -637,8 +637,14 @@ li[data-q="failed"] .k-q-note { color: var(--bad); }
 .k-footer button:hover { color: var(--accent); }
 .k-mark { color: var(--text); }
 .k-mark b { font-weight: 700; color: var(--brand); }
+.k-footer .k-footer-lang {
+  padding: 3px 8px; border: 1px solid var(--line); border-radius: var(--radius-sm);
+  cursor: pointer; transition: background .12s, border-color .12s, color .12s;
+}
+.k-footer .k-footer-lang:hover { background: var(--panel-2); border-color: var(--accent); color: var(--text); }
+.k-footer .k-footer-lang:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .k-footer-lang[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
-.k-footer-lang[aria-disabled="true"]:hover { color: var(--muted); }
+.k-footer .k-footer-lang[aria-disabled="true"]:hover { color: var(--muted); background: none; border-color: var(--line); }
 
 /* --- parts/family.css --- */
 /* kit part: a family hint: one quiet line pointing to a sibling tool. */
@@ -662,10 +668,23 @@ li[data-q="failed"] .k-q-note { color: var(--bad); }
    past the fold, and the main button with them, so a first-time user sees no
    way on. The button stays in view at the foot of the window while there is
    more above it, on a band of the page's own background (decided 2026-11-20).
+   The band shows only while the button is stuck, content scrolling under it
+   (kit 1.4.1): painted at all times it dimmed the line above the button and
+   covered the top of the result card in a window tall enough for everything.
+   The button is its own scroll-state container; the band is its ::before, so
+   it can answer @container scroll-state(stuck: bottom).
    Once a run starts, the tool scrolls the run part into view under it. */
 .k-utility .k-action {
   position: sticky; bottom: var(--space-3); z-index: 2;
-  box-shadow: 0 var(--space-3) 0 var(--space-3) var(--bg), 0 calc(-1 * var(--space-4)) var(--space-4) var(--space-1) var(--bg);
+  container-type: scroll-state;
+}
+.k-utility .k-action::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+}
+@container scroll-state(stuck: bottom) {
+  .k-utility .k-action::before {
+    box-shadow: 0 var(--space-3) 0 var(--space-3) var(--bg), 0 calc(-1 * var(--space-4)) var(--space-4) var(--space-1) var(--bg);
+  }
 }
 .k-utility .k-note { margin: 14px 0 var(--space-2); }
 /* the Tool Belt: a manager with cards and tabs takes a wider column, same layout */
