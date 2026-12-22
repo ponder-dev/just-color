@@ -4,6 +4,8 @@
  *
  *   node scripts/fetch-ffmpeg.mjs             this machine's platform and arch
  *   node scripts/fetch-ffmpeg.mjs --all       every build a release needs
+ *   node scripts/fetch-ffmpeg.mjs --mac       what one release runner needs
+ *                                             (--mac both chips, --linux, --win)
  *   node scripts/fetch-ffmpeg.mjs --verify    check what is already there, fetch nothing
  *
  * The binaries are 40 to 150MB each, they are not ours to redistribute through
@@ -19,7 +21,7 @@
  * The names carry the platform as well as the arch because Linux and macOS
  * both call themselves x64, so ffmpeg-x64 is ambiguous the moment both are
  * present, and a Linux box will happily pick up a Mach-O file and fail to run
- * it. src/binaries.cjs resolves exactly these names.
+ * it. src/kit/binaries.cjs looks for exactly these names.
  *
  * This script is also part of the licence notice. THIRD-PARTY-NOTICES.md says
  * which published builds are bundled; this is the record of where they came
@@ -69,9 +71,15 @@ const LINUX = {
 };
 
 const verifyOnly = process.argv.includes('--verify');
-const wanted = process.argv.includes('--all')
-  ? [['darwin', 'x64'], ['darwin', 'arm64'], ['win32', 'x64'], ['linux', 'x64']]
-  : [[process.platform, process.arch]];
+const BUILDS = {
+  '--mac': [['darwin', 'x64'], ['darwin', 'arm64']],
+  '--win': [['win32', 'x64']],
+  '--linux': [['linux', 'x64']],
+};
+const asked = Object.keys(BUILDS).filter((flag) => process.argv.includes(flag));
+let wanted = [[process.platform, process.arch]];
+if (asked.length) wanted = asked.flatMap((flag) => BUILDS[flag]);
+if (process.argv.includes('--all')) wanted = Object.values(BUILDS).flat();
 
 fs.mkdirSync(vendor, { recursive: true });
 
