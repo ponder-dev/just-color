@@ -44,9 +44,8 @@ conversion LUT first, then the grade, then the look.
 - **`--auto`** measures the footage and sets the sliders for it. Anything
   given by hand as well wins, so `--auto --saturation 0` is a fitted grade
   with one slider overridden. It's a good first try for "fix the color".
-  A colour cast on the picture's greys is taken out, and a mild warm tinge (a
-  golden hour, a lamp) is left alone, on purpose. A picture with next to no
-  grey (a lawn, open sea) keeps its colour; `--cast gently` corrects less.
+  A colour cast is taken out, and a mild warm tinge (a golden hour, a lamp) is
+  left alone, on purpose; `--cast gently` corrects less.
 - **The seven sliders**, each from -100 to 100 where 0 is the footage as shot:
   `--exposure` (midtones), `--contrast`, `--temperature` (positive is warmer),
   `--tint` (green against magenta), `--saturation` (-100 is nearly, not

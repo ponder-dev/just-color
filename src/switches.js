@@ -19,10 +19,8 @@
 const justColorSwitches = {
   /*
    * How strongly the automatic grade corrects a colour cast.
-   *   'fully'   a cast read off the picture's greys is neutralised, a mild
-   *             deliberate warmth is left alone (plan.CAST_FLOOR and
-   *             plan.CAST_FULL say where), and a picture with next to no grey
-   *             keeps its colour.
+   *   'fully'   a clear cast is neutralised, and a mild deliberate warmth is
+   *             left alone (plan.CAST_FLOOR and plan.CAST_FULL say where).
    *   'gently'  the grade as it was before this switch: a cast is only moved a
    *             quarter of the way it needs to go.
    */

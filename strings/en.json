@@ -1,7 +1,7 @@
 {
   "\"{grade}\" is not a grade.": {
     "where": [
-      "src/plan.js:1227"
+      "src/plan.js:1149"
     ],
     "context": [
       "problems.push({ level: 'error', message: planWords.t('\"{grade}\" is not a grade.', { grade: j.grade }) });"
@@ -9,7 +9,7 @@
   },
   "\"{look}\" is not one of the looks, so the picture will be left as graded.": {
     "where": [
-      "src/plan.js:1234"
+      "src/plan.js:1156"
     ],
     "context": [
       "message: planWords.t('\"{look}\" is not one of the looks, so the picture will be left as graded.', { look: j.look }),"
@@ -17,7 +17,7 @@
   },
   "{format} video": {
     "where": [
-      "src/plan.js:294"
+      "src/plan.js:293"
     ],
     "context": [
       ".map((name) => ({ name: planWords.t('{format} video', { format: OUTPUT_FORMATS[name].label }), extensions: [name] }));"
@@ -99,7 +99,7 @@
   },
   "{name} is a sound file with a cover picture, not a video. Just Color grades videos.": {
     "where": [
-      "src/engine.cjs:617"
+      "src/engine.cjs:596"
     ],
     "context": [
       "if (pictures.length) throw new Error(say().t('{name} is a sound file with a cover picture, not a video. Just Color grades videos.', { name }));"
@@ -107,7 +107,7 @@
   },
   "{name} is a sound file, not a video. Just Color grades videos.": {
     "where": [
-      "src/engine.cjs:618"
+      "src/engine.cjs:597"
     ],
     "context": [
       "if (audio) throw new Error(say().t('{name} is a sound file, not a video. Just Color grades videos.', { name }));"
@@ -116,7 +116,7 @@
   "{name} is a still picture, not a video. Just Color grades videos.": {
     "where": [
       "src/engine.cjs:496",
-      "src/engine.cjs:640"
+      "src/engine.cjs:619"
     ],
     "context": [
       "return say().t('{name} is a still picture, not a video. Just Color grades videos.', { name });",
@@ -133,7 +133,7 @@
   },
   "{name} is not a LUT this can read. It reads {extensions} files.": {
     "where": [
-      "src/plan.js:1172"
+      "src/plan.js:1094"
     ],
     "context": [
       "message: planWords.t('{name} is not a LUT this can read. It reads {extensions} files.', { name: baseName(j.lut), extensions: LUT_EXTENSIONS.join(' and ') }),"
@@ -149,7 +149,7 @@
   },
   "{name} is set to {value}, outside the {min} to {max} these run between.": {
     "where": [
-      "src/plan.js:1207"
+      "src/plan.js:1129"
     ],
     "context": [
       "message: planWords.t('{name} is set to {value}, outside the {min} to {max} these run between.', { name, value: v, min: SLIDER_MIN, max: SLIDER_MAX }),"
@@ -319,7 +319,7 @@
   },
   "Different parts of this video measure very differently, so no one fit suits it and the sliders were left as they were. Move them by hand.": {
     "where": [
-      "src/plan.js:660"
+      "src/plan.js:648"
     ],
     "context": [
       "if (why === 'disagree') return planWords.t('Different parts of this video measure very differently, so no one fit suits it and the sliders were left as they were. Move them by hand.');"
@@ -375,7 +375,7 @@
   },
   "ffmpeg could not read the LUT {lut}. Check it is a 3D .cube file.": {
     "where": [
-      "src/engine.cjs:709"
+      "src/engine.cjs:686"
     ],
     "context": [
       "if (bare.ylow != null) throw new Error(say().t('ffmpeg could not read the LUT {lut}. Check it is a 3D .cube file.', { lut }));"
@@ -455,17 +455,17 @@
       "? t('Fit to this footage moves a colour cast part of the way. Safe for footage that is meant to look warm or cool.')"
     ]
   },
-  "Fit to this footage takes a colour cast out of the greys and leaves a mild warmth (a golden hour, a lamp) alone. With next to no grey in the picture, its colour is left as shot.": {
+  "Fit to this footage neutralises a clear colour cast, and leaves a mild warmth (a golden hour, a lamp) alone.": {
     "where": [
       "src/renderer/app.js:1018"
     ],
     "context": [
-      ": t('Fit to this footage takes a colour cast out of the greys and leaves a mild warmth (a golden hour, a lamp) alone. With next to no grey in the picture, its colour is left as shot.');"
+      ": t('Fit to this footage neutralises a clear colour cast, and leaves a mild warmth (a golden hour, a lamp) alone.');"
     ]
   },
   "Fitted to the middle of {n} moments measured through this footage. Every slider is still yours to move.": {
     "where": [
-      "src/plan.js:664"
+      "src/plan.js:652"
     ],
     "context": [
       "? planWords.t('Fitted to the middle of {n} moments measured through this footage. Every slider is still yours to move.', { n })"
@@ -473,7 +473,7 @@
   },
   "Fitted to what was measured in this footage. Every slider is still yours to move.": {
     "where": [
-      "src/plan.js:665"
+      "src/plan.js:653"
     ],
     "context": [
       ": planWords.t('Fitted to what was measured in this footage. Every slider is still yours to move.');"
@@ -523,7 +523,7 @@
   },
   "Grading": {
     "where": [
-      "src/engine.cjs:885",
+      "src/engine.cjs:862",
       "src/renderer/app.js:1103",
       "src/renderer/app.js:1214",
       "src/renderer/app.js:1224"
@@ -696,7 +696,7 @@
   },
   "Nothing could be measured, so the sliders were left alone. Move them by hand.": {
     "where": [
-      "src/plan.js:657"
+      "src/plan.js:645"
     ],
     "context": [
       "if (st.ylow == null) return planWords.t('Nothing could be measured, so the sliders were left alone. Move them by hand.');"
@@ -704,7 +704,7 @@
   },
   "Nothing has been measured yet, so the automatic correction will fall back to a gentle lift rather than something fitted to this footage.": {
     "where": [
-      "src/plan.js:1195"
+      "src/plan.js:1117"
     ],
     "context": [
       "message: planWords.t('Nothing has been measured yet, so the automatic correction will fall back to a gentle lift rather than something fitted to this footage.'),"
@@ -784,7 +784,7 @@
   },
   "Something else wrote to {name} while this was running, so it was left alone. Your video is at {where}": {
     "where": [
-      "src/engine.cjs:935"
+      "src/engine.cjs:912"
     ],
     "context": [
       "new Error(say().t('Something else wrote to {name} while this was running, so it was left alone. Your video is at {where}', { name: path.basename(out), where: tmp })),"
@@ -876,7 +876,7 @@
   },
   "The automatic correction was worked out from the footage before the LUT converts it, so it will be aimed at the wrong picture. Convert first, then measure.": {
     "where": [
-      "src/plan.js:1185"
+      "src/plan.js:1107"
     ],
     "context": [
       "message: planWords.t('The automatic correction was worked out from the footage before the LUT converts it, so it will be aimed at the wrong picture. Convert first, then measure.'),"
@@ -884,7 +884,7 @@
   },
   "The black and white points are almost on top of each other, so they will be opened out to keep the picture from going to solid black and white.": {
     "where": [
-      "src/plan.js:1223"
+      "src/plan.js:1145"
     ],
     "context": [
       "problems.push({ level: 'warning', message: planWords.t('The black and white points are almost on top of each other, so they will be opened out to keep the picture from going to solid black and white.') });"
@@ -892,7 +892,7 @@
   },
   "The black and white points are not numbers, so the range will be left as it is.": {
     "where": [
-      "src/plan.js:1217"
+      "src/plan.js:1139"
     ],
     "context": [
       "problems.push({ level: 'warning', message: planWords.t('The black and white points are not numbers, so the range will be left as it is.') });"
@@ -900,7 +900,7 @@
   },
   "The black and white points sit outside the picture, so they will be pulled back to its edges.": {
     "where": [
-      "src/plan.js:1221"
+      "src/plan.js:1143"
     ],
     "context": [
       "problems.push({ level: 'warning', message: planWords.t('The black and white points sit outside the picture, so they will be pulled back to its edges.') });"
@@ -924,7 +924,7 @@
   },
   "The graded video came out incomplete, so it was not kept. The original may be cut short, as if only partly copied or downloaded.": {
     "where": [
-      "src/engine.cjs:791"
+      "src/engine.cjs:768"
     ],
     "context": [
       "throw new Error(say().t('The graded video came out incomplete, so it was not kept. The original may be cut short, as if only partly copied or downloaded.'));"
@@ -932,7 +932,7 @@
   },
   "The graded video came out without its sound, so it was not kept.": {
     "where": [
-      "src/engine.cjs:795"
+      "src/engine.cjs:772"
     ],
     "context": [
       "throw new Error(say().t('The graded video came out without its sound, so it was not kept.'));"
@@ -940,7 +940,7 @@
   },
   "The graded video has {got} frames and the original has {want}, so it was not kept. The original may be cut short, as if only partly copied or downloaded.": {
     "where": [
-      "src/engine.cjs:808"
+      "src/engine.cjs:785"
     ],
     "context": [
       "throw new Error(say().t('The graded video has {got} frames and the original has {want}, so it was not kept. The original may be cut short, as if only partly copied or downloaded.', { got: gotFrames, want: wantFrames }));"
@@ -948,7 +948,7 @@
   },
   "The graded video is {got} seconds long and the original is {want}, so it was not kept. The original may be cut short, as if only partly copied or downloaded.": {
     "where": [
-      "src/engine.cjs:815"
+      "src/engine.cjs:792"
     ],
     "context": [
       "throw new Error(say().t('The graded video is {got} seconds long and the original is {want}, so it was not kept. The original may be cut short, as if only partly copied or downloaded.', { got: got.toFixed(1), want: expect"
@@ -956,7 +956,7 @@
   },
   "The name {name} has to end in {extensions}, which is how the kind of file is chosen.": {
     "where": [
-      "src/engine.cjs:868"
+      "src/engine.cjs:845"
     ],
     "context": [
       "throw new Error(say().t('The name {name} has to end in {extensions}, which is how the kind of file is chosen.', { name: path.basename(out), extensions: `${all.slice(0, -1).join(', ')} or ${all[all.length - 1]}` }));"
@@ -964,7 +964,7 @@
   },
   "The original does not say how long it is, so the finished video could not be checked for being complete. Play it through once.": {
     "where": [
-      "src/engine.cjs:812",
+      "src/engine.cjs:789",
       "src/renderer/app.js:1154"
     ],
     "context": [
@@ -990,7 +990,7 @@
   },
   "The video finished but could not be moved to {name} ({reason}). It is at {where}": {
     "where": [
-      "src/engine.cjs:946"
+      "src/engine.cjs:923"
     ],
     "context": [
       "new Error(say().t('The video finished but could not be moved to {name} ({reason}). It is at {where}', { name: path.basename(out), reason: err.code || err.message, where: tmp })),"
@@ -998,7 +998,7 @@
   },
   "The white point is at or below the black point, so the range will be left as it is.": {
     "where": [
-      "src/plan.js:1219"
+      "src/plan.js:1141"
     ],
     "context": [
       "problems.push({ level: 'warning', message: planWords.t('The white point is at or below the black point, so the range will be left as it is.') });"
@@ -1022,7 +1022,7 @@
   },
   "There is almost no range in this footage, so anything opening it out will bring the noise up with it.": {
     "where": [
-      "src/plan.js:1245"
+      "src/plan.js:1167"
     ],
     "context": [
       "message: planWords.t('There is almost no range in this footage, so anything opening it out will bring the noise up with it.'),"
@@ -1039,7 +1039,7 @@
   "There is no video to grade": {
     "where": [
       "src/engine.cjs:283",
-      "src/engine.cjs:844"
+      "src/engine.cjs:821"
     ],
     "context": [
       "if (!videoPath) throw new Error(say().t('There is no video to grade'));",
@@ -1056,7 +1056,7 @@
   },
   "There is no video to grade yet.": {
     "where": [
-      "src/plan.js:1164"
+      "src/plan.js:1086"
     ],
     "context": [
       "problems.push({ level: 'error', message: planWords.t('There is no video to grade yet.') });"
@@ -1072,7 +1072,7 @@
   },
   "This file does not say how long it is, so too little of it could be measured to fit, and the sliders were left as they were. Move them by hand.": {
     "where": [
-      "src/plan.js:661"
+      "src/plan.js:649"
     ],
     "context": [
       "if (why === 'unsure') return planWords.t('This file does not say how long it is, so too little of it could be measured to fit, and the sliders were left as they were. Move them by hand.');"
@@ -1080,7 +1080,7 @@
   },
   "This footage uses so little of the range (a black or flat picture, or noise) that stretching it would wreck the rest of the video, so the sliders were left as they were. Move them by hand.": {
     "where": [
-      "src/plan.js:659"
+      "src/plan.js:647"
     ],
     "context": [
       "if (why === 'narrow') return planWords.t('This footage uses so little of the range (a black or flat picture, or noise) that stretching it would wreck the rest of the video, so the sliders were left as they were. Move the"

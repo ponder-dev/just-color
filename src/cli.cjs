@@ -87,7 +87,7 @@ const OPTIONS = [
   { group: 'Grading', flags: ['--auto'], name: 'auto', type: 'boolean',
     help: 'measure the footage and put the sliders where they would have to be for it. Anything given by hand as well wins, so --auto --saturation 0 is a fitted grade with the color left alone. With a LUT the measurement is taken through the LUT, so it is aimed at the picture you will actually see.' },
   { group: 'Grading', flags: ['--cast'], name: 'cast', metavar: 'fully|gently', type: 'string', default: switches.castStrength, values: plan.CAST_STRENGTHS,
-    help: 'with --auto, how strongly a colour cast is corrected. fully reads the cast off the greys in the picture and takes it out, leaves a mild warmth (a golden hour, a lamp lit room) alone, and leaves colour as shot when there is next to no grey (a lawn, open sea); gently is how --auto used to work, which moves a cast about a quarter of the way it needs to go.' },
+    help: 'with --auto, how strongly a colour cast is corrected. fully neutralises a clear cast and leaves a mild warmth (a golden hour, a lamp lit room) alone; gently is how --auto used to work, which moves a cast about a quarter of the way it needs to go.' },
   { group: 'Looks', flags: ['--look'], name: 'look', metavar: 'name', type: 'string', default: plan.DEFAULT_LOOK, values: LOOKS,
     help: `laid over the finished grade. One of: ${LOOKS.join(', ')}` },
   { group: 'Output', flags: ['--format'], name: 'format', metavar: 'name', type: 'string', default: null, values: FORMATS,
