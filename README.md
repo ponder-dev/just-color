@@ -107,9 +107,8 @@ they are set. On Windows and Linux, Choose a folder sits beside Choose videos.
 The setting Save next to the originals instead (kept between runs) shows with a
 folder in.
 
-`--auto` takes a colour cast out (`--cast fully`, the default), blue, green or
-magenta even when it is mild, and leaves a mild deliberate warmth, a golden
-hour or a lamp lit room, alone.
+`--auto` corrects a clear colour cast fully (`--cast fully`, the default) and
+leaves a mild deliberate warmth, a golden hour or a lamp lit room, alone.
 `--cast gently` is how it worked before: a cast is moved only a part of the
 way. In the window it is "How strongly to correct colour", kept between runs.
 

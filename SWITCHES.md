@@ -14,34 +14,30 @@ neutralise it, and should it touch a warmth that was meant?
 
 | Option | What it does |
 | --- | --- |
-| `fully` (default) | Works against the stretch and makes the average colour grey, with temperature (red against blue) and tint (green). A mild warmth is left alone (see the thresholds). |
-| `gently` | The earlier behaviour, untouched: temperature from the raw deviations. |
+| `fully` (default) | Works the white balance against the stretch the way `autoCorrection` does, grey world with green held, and neutralises a clear cast. A mild warmth is left alone (see the thresholds). |
+| `gently` | Today's behaviour, untouched: temperature from the raw deviations. |
 
 Why `fully` is the default: measured on generated clips (see the test), the
 gentle grade leaves a cast the same size or bigger once the levels stretch has
 run (the stretch multiplies a cast by the same factor it multiplies contrast
-by). Fully takes a strong orange from 1.75 (strongest over weakest channel of
-the average colour) to 1.32 and a strong blue from 1.70 to 1.22, against 1.89
-and 1.76 gently, and stops there only because the sliders run out of travel.
+by). Fully takes a strong orange from a red to blue ratio of 1.77 to 1.35 and
+a strong blue from 1.69 to 1.32, against 1.96 and 1.91 gently, and stops
+there only because the temperature slider runs out of travel.
 
-The thresholds are that same ratio, as recorded. A warm cast (red over green
-over blue) is left alone under `plan.CAST_FLOOR` 1.2, corrected fully over
-`plan.CAST_FULL` 1.4, and in a rising share between, so there is no cliff.
-Every other cast (blue, green, magenta) is corrected from `plan.COOL_FLOOR`
-1.04 and fully from `plan.COOL_FULL` 1.1, because it is a fault of the light or
-the camera rather than a mood. From the generated clips: a gentle golden hour
-reads 1.14 to 1.19, a mild warm 1.08, a neutral picture 1.02 to 1.03 and a flat
-grey frame 1.02, a moderate warmth 1.30, a strong orange 1.75, a strong blue
-1.70.
+The threshold, `plan.CAST_FLOOR` 1.2 and `plan.CAST_FULL` 1.4 (the red to blue
+ratio of the average colour, as recorded): under the floor nothing is
+corrected, over the top all of it, and a rising share between so there is no
+cliff. Chosen from the generated clips: a gentle golden hour reads 1.19, a mild
+warm 1.08, a neutral picture 1.02 and a flat grey frame 1.02, a moderate
+warmth (red to blue 1.3) 1.30, a strong orange 1.77, a strong blue 1.69.
 
 How to flip it:
 - Command line: `--cast fully|gently`.
 - Window: "How strongly to correct colour" (Fully / Gently), kept between runs.
 - Default for both: `castStrength` in `src/switches.js`.
-- Thresholds: `CAST_FLOOR`, `CAST_FULL`, `COOL_FLOOR`, `COOL_FULL` in
-  `src/plan.js`.
+- Thresholds: `CAST_FLOOR`, `CAST_FULL` in `src/plan.js`.
 
-Tests: `test/switches.test.cjs` (the arithmetic of both sides; generated
+Tests: `test/switches.test.cjs` (the arithmetic of both sides; four generated
 clips graded and measured both ways; `--cast` on the command line);
 `test/switches-window.test.cjs` (the select, its words, the stored choice, and
 Fit giving -100 fully and -22 gently on an orange clip); the existing
