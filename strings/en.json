@@ -1,7 +1,7 @@
 {
   "\"{grade}\" is not a grade.": {
     "where": [
-      "src/plan.js:1227"
+      "src/plan.js:1306"
     ],
     "context": [
       "problems.push({ level: 'error', message: planWords.t('\"{grade}\" is not a grade.', { grade: j.grade }) });"
@@ -9,7 +9,7 @@
   },
   "\"{look}\" is not one of the looks, so the picture will be left as graded.": {
     "where": [
-      "src/plan.js:1234"
+      "src/plan.js:1313"
     ],
     "context": [
       "message: planWords.t('\"{look}\" is not one of the looks, so the picture will be left as graded.', { look: j.look }),"
@@ -133,7 +133,7 @@
   },
   "{name} is not a LUT this can read. It reads {extensions} files.": {
     "where": [
-      "src/plan.js:1172"
+      "src/plan.js:1251"
     ],
     "context": [
       "message: planWords.t('{name} is not a LUT this can read. It reads {extensions} files.', { name: baseName(j.lut), extensions: LUT_EXTENSIONS.join(' and ') }),"
@@ -149,7 +149,7 @@
   },
   "{name} is set to {value}, outside the {min} to {max} these run between.": {
     "where": [
-      "src/plan.js:1207"
+      "src/plan.js:1286"
     ],
     "context": [
       "message: planWords.t('{name} is set to {value}, outside the {min} to {max} these run between.', { name, value: v, min: SLIDER_MIN, max: SLIDER_MAX }),"
@@ -465,7 +465,7 @@
   },
   "Fitted to the middle of {n} moments measured through this footage. Every slider is still yours to move.": {
     "where": [
-      "src/plan.js:664"
+      "src/plan.js:668"
     ],
     "context": [
       "? planWords.t('Fitted to the middle of {n} moments measured through this footage. Every slider is still yours to move.', { n })"
@@ -473,7 +473,7 @@
   },
   "Fitted to what was measured in this footage. Every slider is still yours to move.": {
     "where": [
-      "src/plan.js:665"
+      "src/plan.js:669"
     ],
     "context": [
       ": planWords.t('Fitted to what was measured in this footage. Every slider is still yours to move.');"
@@ -704,7 +704,7 @@
   },
   "Nothing has been measured yet, so the automatic correction will fall back to a gentle lift rather than something fitted to this footage.": {
     "where": [
-      "src/plan.js:1195"
+      "src/plan.js:1274"
     ],
     "context": [
       "message: planWords.t('Nothing has been measured yet, so the automatic correction will fall back to a gentle lift rather than something fitted to this footage.'),"
@@ -876,7 +876,7 @@
   },
   "The automatic correction was worked out from the footage before the LUT converts it, so it will be aimed at the wrong picture. Convert first, then measure.": {
     "where": [
-      "src/plan.js:1185"
+      "src/plan.js:1264"
     ],
     "context": [
       "message: planWords.t('The automatic correction was worked out from the footage before the LUT converts it, so it will be aimed at the wrong picture. Convert first, then measure.'),"
@@ -884,7 +884,7 @@
   },
   "The black and white points are almost on top of each other, so they will be opened out to keep the picture from going to solid black and white.": {
     "where": [
-      "src/plan.js:1223"
+      "src/plan.js:1302"
     ],
     "context": [
       "problems.push({ level: 'warning', message: planWords.t('The black and white points are almost on top of each other, so they will be opened out to keep the picture from going to solid black and white.') });"
@@ -892,7 +892,7 @@
   },
   "The black and white points are not numbers, so the range will be left as it is.": {
     "where": [
-      "src/plan.js:1217"
+      "src/plan.js:1296"
     ],
     "context": [
       "problems.push({ level: 'warning', message: planWords.t('The black and white points are not numbers, so the range will be left as it is.') });"
@@ -900,7 +900,7 @@
   },
   "The black and white points sit outside the picture, so they will be pulled back to its edges.": {
     "where": [
-      "src/plan.js:1221"
+      "src/plan.js:1300"
     ],
     "context": [
       "problems.push({ level: 'warning', message: planWords.t('The black and white points sit outside the picture, so they will be pulled back to its edges.') });"
@@ -998,7 +998,7 @@
   },
   "The white point is at or below the black point, so the range will be left as it is.": {
     "where": [
-      "src/plan.js:1219"
+      "src/plan.js:1298"
     ],
     "context": [
       "problems.push({ level: 'warning', message: planWords.t('The white point is at or below the black point, so the range will be left as it is.') });"
@@ -1022,7 +1022,7 @@
   },
   "There is almost no range in this footage, so anything opening it out will bring the noise up with it.": {
     "where": [
-      "src/plan.js:1245"
+      "src/plan.js:1324"
     ],
     "context": [
       "message: planWords.t('There is almost no range in this footage, so anything opening it out will bring the noise up with it.'),"
@@ -1056,7 +1056,7 @@
   },
   "There is no video to grade yet.": {
     "where": [
-      "src/plan.js:1164"
+      "src/plan.js:1243"
     ],
     "context": [
       "problems.push({ level: 'error', message: planWords.t('There is no video to grade yet.') });"
@@ -1116,6 +1116,14 @@
     ],
     "context": [
       "$('frame-note').textContent = t('This machine has no WebGL2, so the picture above is the footage as shot rather than the grade. Everything still exports exactly as described.');"
+    ]
+  },
+  "This scene looks like mostly one colour, so its colour was left mostly alone. Temperature and tint are yours to move.": {
+    "where": [
+      "src/plan.js:664"
+    ],
+    "context": [
+      "return planWords.t('This scene looks like mostly one colour, so its colour was left mostly alone. Temperature and tint are yours to move.');"
     ]
   },
   "This video": {

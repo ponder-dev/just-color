@@ -39,18 +39,25 @@ cast is left alone under `plan.CAST_FLOOR` 1.2 and corrected fully from
 fault of the light or the camera rather than a mood. Between the two hues both
 thresholds slide with the hue, so no small change of colour makes a jump.
 
-A pale colour that fills the picture (a sky blue of saturation up to about
-0.48, pale sand) cannot be told from a tinted grey, and is read as one.
-Lowering `GREY_SATURATION` spares more of those and gives up correcting the
-strongest casts, whose greys are just as coloured. `--cast gently` or the
-sliders are the way out for such a clip.
+One colour is not a cast either, however grey its pixels look: a pale sky has
+saturation low enough to count. What only a cast does is tint what is grey at
+every brightness alike, so the greys are read in three bands of the picture's
+brightness range. One band alone moves nothing, two move either slider by at
+most 33 (`CAST_UNSURE_SLIDER`), and only three open the sliders' whole travel.
+When a clearly coloured picture is left alone this way, the window and the
+command line say that it looks like mostly one colour.
+
+A pale sky with strong texture running from dark to bright reads the same as a
+tinted grey picture, and can still be moved by up to that 33. `--cast gently`
+or the sliders are the way out.
 
 How to flip it:
 - Command line: `--cast fully|gently`.
 - Window: "How strongly to correct colour" (Fully / Gently), kept between runs.
 - Default for both: `castStrength` in `src/switches.js`.
 - Thresholds: `CAST_FLOOR`, `CAST_FULL`, `COOL_FLOOR`, `COOL_FULL`, `GREY_MIN`,
-  `GREY_FULL` in `src/plan.js`.
+  `GREY_FULL`, `BAND_SPAN`, `BAND_OF_GREYS`, `BAND_OF_PICTURE`,
+  `CAST_UNSURE_SLIDER` in `src/plan.js`.
 
 Tests: `test/switches.test.cjs` (the arithmetic of both sides; generated
 clips graded and measured both ways; `--cast` on the command line);

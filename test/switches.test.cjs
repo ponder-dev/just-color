@@ -84,7 +84,7 @@ function stats(y, u, v) {
   const yy = (y - 16) / 219;
   const du = (u - 128) / 224;
   const dv = (v - 128) / 224;
-  return measuredStats(y, u, v, { neutral: { share: 1, r: yy + 1.5748 * dv, g: yy - 0.1873 * du - 0.4681 * dv, b: yy + 1.8556 * du } });
+  return measuredStats(y, u, v, { neutral: { bands: 3, share: 1, r: yy + 1.5748 * dv, g: yy - 0.1873 * du - 0.4681 * dv, b: yy + 1.8556 * du } });
 }
 
 test('the share of the correction rises from nothing at the floor to all of it at the top', () => {
@@ -222,7 +222,7 @@ test('--auto takes a dark, cool clip to even channels, and leaves a neutral one 
 
 /* --- only the greys say what the light is -------------------------------- */
 
-const grey = (r, g, b, share = 1) => measuredStats(110, 128, 128, { neutral: { share, r, g, b } });
+const grey = (r, g, b, share = 1) => measuredStats(110, 128, 128, { neutral: { share, r, g, b, bands: 3 } });
 const balance = (st) => {
   const g = plan.autoGrade(st, { strength: 'fully' });
   return [g.temperature, g.tint];
@@ -252,6 +252,40 @@ test('grey is counted by saturation, leaving out black and clipped pixels', () =
   assert.equal(got.share, 0.25);
   assert.ok(Math.abs(got.b - 120 / 255) < 1e-9);
   assert.equal(plan.neutralColour(Buffer.alloc(0)), null);
+});
+
+test('a cast has to show at three brightnesses for the sliders\' whole travel, and at two for any', () => {
+  const at = (bands) => balance(measuredStats(110, 128, 128, { neutral: { share: 1, r: 0.3, g: 0.45, b: 0.6, bands } }));
+  assert.deepEqual(at(1), [0, 0]);
+  assert.ok(at(2).every((v) => Math.abs(v) <= plan.CAST_UNSURE_SLIDER) && at(2)[0] > 0, `${at(2)}`);
+  assert.ok(at(3)[0] > plan.CAST_UNSURE_SLIDER, `${at(3)}`);
+});
+
+test('greys tinted alike in shadows, middles and highlights are three bands; one tint in one band is one', () => {
+  const pixels = (...list) => Buffer.from(list.flatMap((p) => Array(100).fill(p).flat()));
+  assert.ok(plan.neutralColour(pixels([40, 45, 50], [120, 135, 150], [184, 207, 230])).bands > 2.9);
+  assert.ok(plan.neutralColour(pixels([135, 181, 210], [140, 186, 215])).bands <= 1);
+  // A tinted band beside grey ones is not the light.
+  assert.ok(plan.neutralColour(pixels([50, 50, 50], [110, 110, 110], [150, 190, 230])).r > 0.3);
+  assert.ok(plan.castSize(measuredStats(110, 128, 128, { neutral: plan.neutralColour(pixels([50, 50, 50], [110, 110, 110], [150, 190, 230])) })) < plan.COOL_FULL);
+});
+
+// A sky: one pale colour, flat or a gentle gradient, over a dark foreground and
+// with a white cloud, which give the picture the range a fit needs.
+const SKIES = { flatPale: ['0xa8c4dc', '0xa8c4dc'], paleGradient: ['0x9cc0e4', '0xbcd6ee'], clear: ['0x87b5e8', '0x87b5e8'], clearGradient: ['0x78aae0', '0x9cc4ee'], deepGradient: ['0x5c8cc8', '0xc0dcf4'] };
+
+test('a sky that fills the picture is left alone, and says why', { skip: !REAL, timeout: 180000 }, async () => {
+  const land = 'drawbox=x=0:y=320:w=640:h=40:color=0x0c0c0c:t=fill,drawbox=x=300:y=60:w=60:h=30:color=0xfcfcfc:t=fill';
+  for (const [name, [a, b]] of Object.entries(SKIES)) {
+    const file = path.join(work, `${name}.mp4`);
+    execFileSync(FFMPEG, ['-v', 'error', '-y', '-f', 'lavfi', '-i', `gradients=s=640x360:r=25:d=2:speed=0.02:n=2:c0=${a}:c1=${b}:seed=5,format=gbrp,${land},format=yuv420p`,
+      '-c:v', 'libx264', '-crf', '14', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', file]);
+    const m = await engine.probe(bins(), file);
+    assert.equal(plan.fitRefusal(m.stats), null, `${name} is fitted, so the colour was really looked at`);
+    assert.ok(balance(m.stats).every((v) => Math.abs(v) <= 4), `${name}: ${balance(m.stats)}, ${JSON.stringify(m.stats.neutral)}`);
+    assert.doesNotMatch(plan.fitNote(m.stats), /mostly one colour/);
+    if (name.startsWith('clear')) assert.match(plan.fitNote(m.stats, { strength: 'fully' }), /mostly one colour/);
+  }
 });
 
 // Mostly one colour, with or without a few grey things in it.

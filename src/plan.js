@@ -50,7 +50,7 @@
  * optional, because a job is worth checking before anything has been probed:
  *
  *   { width, height, duration, fps, hasAudio, stats: { ylow, yavg, yhigh, uavg, vavg, satavg,
- *     neutral: { share, r, g, b } } }
+ *     neutral: { share, r, g, b, bands } } }
  *
  * It is deliberately loadable two ways, as a CommonJS module in node and as a
  * plain <script> in a browser window, which is why there is nothing pulled in
@@ -631,7 +631,7 @@ function combineNeutral(list) {
   if (!seen.length) return null;
   const grey = seen.filter((n) => n.share > 0);
   const of = (k) => fitMedian(grey.map((n) => n[k]));
-  return { share: fitMedian(seen.map((n) => n.share)), r: of('r'), g: of('g'), b: of('b') };
+  return { share: fitMedian(seen.map((n) => n.share)), r: of('r'), g: of('g'), b: of('b'), bands: fitMedian(seen.map((n) => n.bands)) };
 }
 
 /** null when this measurement can be fitted to, otherwise 'narrow', 'disagree' or 'unsure'. */
@@ -652,13 +652,17 @@ function measuredFlat(stats) {
  * What to tell the person about the fit that was just made, so the words follow
  * what actually happened: fitted, refused and why, or nothing measured.
  */
-function fitNote(stats) {
+function fitNote(stats, options) {
   const st = stats || {};
   if (st.ylow == null) return planWords.t('Nothing could be measured, so the sliders were left alone. Move them by hand.');
   const why = fitRefusal(st);
   if (why === 'narrow') return planWords.t('This footage uses so little of the range (a black or flat picture, or noise) that stretching it would wreck the rest of the video, so the sliders were left as they were. Move them by hand.');
   if (why === 'disagree') return planWords.t('Different parts of this video measure very differently, so no one fit suits it and the sliders were left as they were. Move them by hand.');
   if (why === 'unsure') return planWords.t('This file does not say how long it is, so too little of it could be measured to fit, and the sliders were left as they were. Move them by hand.');
+  // Only the full correction reads the greys, so only it can say this.
+  if (options && options.strength === 'fully' && oneColour(st)) {
+    return planWords.t('This scene looks like mostly one colour, so its colour was left mostly alone. Temperature and tint are yours to move.');
+  }
   const n = Number(st.moments) || 0;
   return n > 1
     ? planWords.t('Fitted to the middle of {n} moments measured through this footage. Every slider is still yours to move.', { n })
@@ -730,7 +734,8 @@ function autoCorrection(stats) {
  * correction arrives about a quarter of the size it needed to be on flat
  * footage and well short on any footage.
  *
- * FULLY reads the cast off the picture's greys only (neutralColour) and takes
+ * FULLY reads the cast off the picture's greys only, at three brightnesses that
+ * have to agree (neutralColour), and takes
  * it out of them, against the stretch, with both white balance sliders
  * (temperature for red against blue, tint for green). A light or a camera that
  * is off tints what should be grey; a lawn, the sea or a sunset sky is its own
@@ -774,6 +779,13 @@ const GREY_BRIGHT = [240, 252];
 // and from which all of it is.
 const GREY_MIN = 0.04;
 const GREY_FULL = 0.08;
+// The least brightness range, out of 255, that the three bands divide.
+const BAND_SPAN = 96;
+// How much of the greys, and of the picture, a band needs to have a say.
+const BAND_OF_GREYS = [0.05, 0.15];
+const BAND_OF_PICTURE = [0.003, 0.01];
+// The most either slider is moved when only two bands agree.
+const CAST_UNSURE_SLIDER = 33;
 // The whole travel of the slider and no more. A cast that needs more than that
 // (a red to blue ratio past about 1.5 once stretched) is left as far corrected
 // as the slider can go, and the person has saturation for the rest.
@@ -808,17 +820,40 @@ function averageColour(st) {
 }
 
 /**
- * The average colour of the greys in a picture, from its pixels as packed RGB
- * bytes: { share, r, g, b }, the share of the picture that counted as grey (0
- * to 1) and that grey's colour (0 to 1, null when there is none). Null for no
- * pixels at all.
+ * What the greys in a picture say about its light, from its pixels as packed
+ * RGB bytes: { share, r, g, b, bands }. Null for no pixels at all.
+ *
+ * A cast tints what should be grey at every brightness alike, shadows, middles
+ * and highlights, by the same ratio. A sky or a lawn is one colour at one
+ * brightness. So the greys are split into three bands of the picture's own
+ * brightness range (held to at least BAND_SPAN, so that a flat picture stays
+ * one band), and `bands`, 0 to 3, is how many of them hold enough grey and are
+ * tinted the same way. r, g and b (0 to 1, null with no grey) are the colour of
+ * those that agree, each band counting the same; `share` is how much of the
+ * picture counted as grey.
  */
 function neutralColour(rgb) {
   const count = rgb ? Math.floor(rgb.length / 3) : 0;
   if (!count) return null;
   const rise = (value, [from, to]) => clamp((value - from) / (to - from), 0, 1);
-  let w = 0;
-  const sum = [0, 0, 0];
+
+  // The range the picture uses, leaving out its darkest and brightest 2 percent.
+  const levels = new Array(256).fill(0);
+  const level = (i) => Math.round((rgb[i] + rgb[i + 1] + rgb[i + 2]) / 3);
+  for (let i = 0; i < count * 3; i += 3) levels[level(i)]++;
+  const percentile = (share) => {
+    let seen = 0;
+    for (let v = 0; v < 256; v++) {
+      seen += levels[v];
+      if (seen >= count * share) return v;
+    }
+    return 255;
+  };
+  const low = percentile(0.02);
+  const span = Math.max(BAND_SPAN, percentile(0.98) - low);
+  const start = Math.min(low, 255 - span);
+
+  const bands = [0, 1, 2].map(() => ({ w: 0, sum: [0, 0, 0] }));
   for (let i = 0; i < count * 3; i += 3) {
     const r = rgb[i];
     const g = rgb[i + 1];
@@ -827,13 +862,52 @@ function neutralColour(rgb) {
     if (!max) continue;
     const weight = (1 - rise((max - Math.min(r, g, b)) / max, GREY_SATURATION))
       * rise(max, GREY_DARK) * (1 - rise(max, GREY_BRIGHT));
-    w += weight;
-    sum[0] += weight * r;
-    sum[1] += weight * g;
-    sum[2] += weight * b;
+    const band = bands[clamp(Math.floor(((level(i) - start) / span) * 3), 0, 2)];
+    band.w += weight;
+    band.sum[0] += weight * r;
+    band.sum[1] += weight * g;
+    band.sum[2] += weight * b;
   }
-  const [r, g, b] = sum.map((v) => (w ? v / w / 255 : null));
-  return { share: w / count, r, g, b };
+  const w = bands.reduce((a, band) => a + band.w, 0);
+  if (!w) return { share: 0, r: null, g: null, b: null, bands: 0 };
+
+  // Each band's tint as two log ratios, which a cast leaves the same whatever
+  // the brightness, and how much the band has to say: enough of the greys, and
+  // enough of the picture.
+  const read = bands.filter((band) => band.w > 0).map((band) => {
+    const colour = band.sum.map((v) => Math.max(0.5, v / band.w) / 255);
+    return {
+      colour,
+      tint: [Math.log(colour[0] / colour[1]), Math.log(colour[2] / colour[1])],
+      says: rise(band.w / w, BAND_OF_GREYS) * rise(band.w / count, BAND_OF_PICTURE),
+    };
+  });
+  const said = read.reduce((a, band) => a + band.says, 0);
+  const middle = [0, 1].map((k) => read.reduce((a, band) => a + band.says * band.tint[k], 0) / (said || 1));
+  const size = Math.hypot(...middle);
+  for (const band of read) {
+    const off = Math.hypot(band.tint[0] - middle[0], band.tint[1] - middle[1]);
+    band.counts = band.says * (1 - rise(off, [0.03 + 0.4 * size, 0.06 + 0.9 * size]));
+  }
+  const agreeing = read.reduce((a, band) => a + band.counts, 0);
+  const [r, g, b] = [0, 1, 2].map((k) => (agreeing
+    ? read.reduce((a, band) => a + band.counts * band.colour[k], 0) / agreeing
+    : bands.reduce((a, band) => a + band.sum[k], 0) / w / 255));
+  return { share: w / count, r, g, b, bands: agreeing };
+}
+
+/*
+ * Is this a picture of mostly one colour that was therefore left mostly alone:
+ * a clear colour on average, and fewer than two brightness bands of greys
+ * saying it is the light?
+ */
+function oneColour(stats) {
+  const st = stats || {};
+  const n = st.neutral;
+  if (!n || st.uavg == null) return false;
+  const { r, g, b } = averageColour(st);
+  if (Math.max(r, g, b) / Math.min(r, g, b) < CAST_FLOOR) return false;
+  return !(n.share >= GREY_FULL && n.bands >= 2);
 }
 
 /** The colour a cast is read from: the greys where there are any, else the whole average. */
@@ -882,8 +956,12 @@ function fullCastBalance(st, range, stretched) {
   if (!c || !(c.share > GREY_MIN) || !(c.r > 0 && c.g > 0 && c.b > 0)) return none;
   const warm = warmth(c);
   const between = (cool, warmer) => cool + (warmer - cool) * warm;
+  // Nothing from one band, all of it from two; and the sliders' whole travel
+  // only when all three agree, so a misreading can never go to the end.
+  const bands = num(c.bands, 0);
   const share = castShare(castSize(st), between(COOL_FLOOR, CAST_FLOOR), between(COOL_FULL, CAST_FULL))
-    * clamp((c.share - GREY_MIN) / (GREY_FULL - GREY_MIN), 0, 1);
+    * clamp((c.share - GREY_MIN) / (GREY_FULL - GREY_MIN), 0, 1)
+    * clamp(bands - 1, 0, 1);
   if (share === 0) return none;
   const after = (n) => (stretched ? Math.max(0.005, (n - range.lo) / Math.max(0.05, range.hi - range.lo)) : n);
   // Held to what the sliders could ever answer: greys sitting on the black
@@ -891,7 +969,8 @@ function fullCastBalance(st, range, stretched) {
   const red = clamp(after(c.r) / after(c.g), 0.6, 1.7);
   const blue = clamp(after(c.b) / after(c.g), 0.6, 1.7);
   const green = (2 * red * blue) / (red + blue);
-  const slid = (amount, response) => Math.round(clamp((amount * share / response) * SLIDER_MAX, -CAST_MAX_SLIDER, CAST_MAX_SLIDER)) || 0;
+  const most = CAST_UNSURE_SLIDER + (CAST_MAX_SLIDER - CAST_UNSURE_SLIDER) * clamp(bands - 2, 0, 1);
+  const slid = (amount, response) => Math.round(clamp((amount * share / response) * SLIDER_MAX, -most, most)) || 0;
   return {
     temperature: slid(green / red - 1, RESPONSE.temperature),
     tint: slid(1 - green, RESPONSE.tint),
@@ -1292,7 +1371,9 @@ const planApi = {
   COOL_FULL,
   GREY_MIN,
   GREY_FULL,
+  CAST_UNSURE_SLIDER,
   neutralColour,
+  oneColour,
   warmth,
   CAST_MAX_SLIDER,
   castSize,

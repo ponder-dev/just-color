@@ -820,7 +820,7 @@ async function fit() {
   state.touched = false;
   syncSliders();
   showProblems();
-  $('auto-note').textContent = plan.fitNote(stats);
+  $('auto-note').textContent = plan.fitNote(stats, { strength: settings.get('cast') });
 }
 
 /* --- transport ---------------------------------------------------------- */
