@@ -49,8 +49,7 @@
  * Measurements are what has actually been looked at, and every one of them is
  * optional, because a job is worth checking before anything has been probed:
  *
- *   { width, height, duration, fps, hasAudio, stats: { ylow, yavg, yhigh, uavg, vavg, satavg,
- *     neutral: { share, r, g, b } } }
+ *   { width, height, duration, fps, hasAudio, stats: { ylow, yavg, yhigh, uavg, vavg, satavg } }
  *
  * It is deliberately loadable two ways, as a CommonJS module in node and as a
  * plain <script> in a browser window, which is why there is nothing pulled in
@@ -614,7 +613,6 @@ function combineMoments(list, { knownLength = true } = {}) {
   const widths = good.map((m) => { const r = usedRange(m); return r.hi - r.lo; });
   const avgSpread = Math.max(...avgs) - Math.min(...avgs);
   const widthSpread = Math.max(...widths) - Math.min(...widths);
-  out.neutral = combineNeutral(good.map((m) => m.neutral));
   out.moments = good.length;
   out.avgSpread = round(avgSpread, 1);
   out.widthSpread = round(widthSpread, 3);
@@ -622,16 +620,6 @@ function combineMoments(list, { knownLength = true } = {}) {
   if (good.length < FIT_MIN_MOMENTS && !knownLength) out.refuse = 'unsure';
   else if (avgSpread > FIT_MAX_AVG_SPREAD || widthSpread > FIT_MAX_WIDTH_SPREAD) out.refuse = 'disagree';
   return out;
-}
-
-// The greys of several moments, the same way: the middle share of the picture
-// that is grey, and the middle colour of those moments that have any grey.
-function combineNeutral(list) {
-  const seen = list.filter(Boolean);
-  if (!seen.length) return null;
-  const grey = seen.filter((n) => n.share > 0);
-  const of = (k) => fitMedian(grey.map((n) => n[k]));
-  return { share: fitMedian(seen.map((n) => n.share)), r: of('r'), g: of('g'), b: of('b') };
 }
 
 /** null when this measurement can be fitted to, otherwise 'narrow', 'disagree' or 'unsure'. */
@@ -730,30 +718,29 @@ function autoCorrection(stats) {
  * correction arrives about a quarter of the size it needed to be on flat
  * footage and well short on any footage.
  *
- * FULLY reads the cast off the picture's greys only (neutralColour) and takes
- * it out of them, against the stretch, with both white balance sliders
- * (temperature for red against blue, tint for green). A light or a camera that
- * is off tints what should be grey; a lawn, the sea or a sunset sky is its own
- * colour and says nothing about the light, so it is not counted, and a picture
- * with next to no grey in it gets no colour correction at all.
+ * FULLY works against the stretch: the picture's average colour, taken past
+ * the levels stage, is made grey with both white balance sliders (temperature
+ * for red against blue, tint for green). The one thing it will not do is iron
+ * out a gentle warmth, which is very often the point of the shot (golden hour,
+ * a lamp lit room, a sunset). So a warm cast (red over green over blue, as
+ * recorded) has to be clear before it is touched:
  *
- * The one thing it will not do is iron out a gentle warmth, which is very often
- * the point of the shot (golden hour, a lamp lit room). So how strong a cast
- * has to be depends on its hue, sliding from one pair of thresholds to the
- * other as the hue turns (warmth), so there is no step anywhere:
+ *   under CAST_FLOOR   nothing: the warmth is taken to be deliberate
+ *   CAST_FLOOR to CAST_FULL   a rising share, so there is no cliff where one
+ *                      more code of cast suddenly means the whole correction
+ *   CAST_FULL and over   all of it
  *
- *   orange and near it   nothing under CAST_FLOOR, all of it from CAST_FULL
- *   blue, green, magenta  nothing under COOL_FLOOR, all of it from COOL_FULL
+ * Any other cast (blue, green, magenta) is a fault of the light or the camera,
+ * not a mood, so it is corrected from COOL_FLOOR, just above what the
+ * measurement of a neutral picture reads, and fully from COOL_FULL.
  *
- * The share of the correction rises between floor and full, and fades in the
- * same way as the greys grow from GREY_MIN to GREY_FULL of the picture.
- *
- * All the thresholds are ratios of the strongest to the weakest channel of the
- * greys' average colour, as recorded. How they were chosen is in SWITCHES.md
- * and in the tests that measure generated clips.
+ * All four are ratios of the strongest to the weakest channel of the average
+ * colour, on the footage as recorded. How they were chosen is in SWITCHES.md
+ * and in the test that measures generated clips: a gentle golden hour reads
+ * about 1.19 and a strong orange or blue over 1.6.
  */
 const CAST_STRENGTHS = ['fully', 'gently'];
-// The warm thresholds: the strongest to the weakest channel of the greys'
+// The warm thresholds: the strongest to the weakest channel of the picture's
 // average colour, as recorded. A ratio rather than chroma codes, so a dark
 // frame and a bright one with the same cast read the same.
 const CAST_FLOOR = 1.2;
@@ -761,19 +748,6 @@ const CAST_FULL = 1.4;
 // The same for every cast that is not a warmth.
 const COOL_FLOOR = 1.04;
 const COOL_FULL = 1.1;
-// A pixel counts as grey up to this saturation ((max - min) / max), counts for
-// less and less above it, and not at all from the second figure. The second is
-// where the greys under a strong cast still are (a red to blue ratio of 1.7 is
-// a saturation of about 0.43); a lawn or open sea is well past it.
-const GREY_SATURATION = [0.25, 0.48];
-// And only between these levels of its strongest channel, out of 255: below is
-// noise, above is clipped, and neither says what colour the light is.
-const GREY_DARK = [24, 40];
-const GREY_BRIGHT = [240, 252];
-// The share of the picture that has to be grey before any cast is corrected,
-// and from which all of it is.
-const GREY_MIN = 0.04;
-const GREY_FULL = 0.08;
 // The whole travel of the slider and no more. A cast that needs more than that
 // (a red to blue ratio past about 1.5 once stretched) is left as far corrected
 // as the slider can go, and the person has saturation for the rest.
@@ -808,59 +782,13 @@ function averageColour(st) {
 }
 
 /**
- * The average colour of the greys in a picture, from its pixels as packed RGB
- * bytes: { share, r, g, b }, the share of the picture that counted as grey (0
- * to 1) and that grey's colour (0 to 1, null when there is none). Null for no
- * pixels at all.
- */
-function neutralColour(rgb) {
-  const count = rgb ? Math.floor(rgb.length / 3) : 0;
-  if (!count) return null;
-  const rise = (value, [from, to]) => clamp((value - from) / (to - from), 0, 1);
-  let w = 0;
-  const sum = [0, 0, 0];
-  for (let i = 0; i < count * 3; i += 3) {
-    const r = rgb[i];
-    const g = rgb[i + 1];
-    const b = rgb[i + 2];
-    const max = Math.max(r, g, b);
-    if (!max) continue;
-    const weight = (1 - rise((max - Math.min(r, g, b)) / max, GREY_SATURATION))
-      * rise(max, GREY_DARK) * (1 - rise(max, GREY_BRIGHT));
-    w += weight;
-    sum[0] += weight * r;
-    sum[1] += weight * g;
-    sum[2] += weight * b;
-  }
-  const [r, g, b] = sum.map((v) => (w ? v / w / 255 : null));
-  return { share: w / count, r, g, b };
-}
-
-/** The colour a cast is read from: the greys where there are any, else the whole average. */
-function castColour(st) {
-  const n = st && st.neutral;
-  return n && n.share > 0 && n.r > 0 && n.g > 0 && n.b > 0 ? n : averageColour(st);
-}
-
-/**
- * How big the cast is as recorded: the strongest channel over the weakest (1 is
- * neutral, 1.2 is a tinge, 1.7 is a colour you would notice from across the
- * room).
+ * How big the cast is as recorded: the strongest channel of the average colour
+ * over the weakest (1 is neutral, 1.2 is a tinge, 1.7 is a colour you would
+ * notice from across the room).
  */
 function castSize(st) {
-  const { r, g, b } = castColour(st);
+  const { r, g, b } = averageColour(st);
   return Math.max(r, g, b) / Math.min(r, g, b);
-}
-
-/*
- * How far a cast's hue points to the warm side, 0 to 1: all the way within 30
- * degrees of orange (red to yellow), not at all from 90 degrees off it (green,
- * cyan, blue, magenta), and in proportion between.
- */
-function warmth({ r, g, b }) {
-  const hue = (Math.atan2((Math.sqrt(3) / 2) * (g - b), r - (g + b) / 2) * 180) / Math.PI;
-  const off = Math.abs(((hue - 30 + 540) % 360) - 180);
-  return clamp((90 - off) / 60, 0, 1);
 }
 
 /** The share of the correction to make for a cast this size, 0 to 1. */
@@ -869,27 +797,21 @@ function castShare(size, floor = CAST_FLOOR, full = CAST_FULL) {
 }
 
 /*
- * The temperature and tint that make the greys grey, or the share of them that
- * castShare and the amount of grey allow. Measured after the stretch (the
- * levels stage takes the same black and white off every channel before the mix
- * runs). The mix multiplies red, green and blue; the temperature slider gives
- * red what it takes from blue, so the grey aimed at is the level where those
- * two gains average 1, and tint brings green to the same level.
+ * The temperature and tint that make the average colour grey, or the share of
+ * them castShare allows. Grey world, measured after the stretch (the levels
+ * stage takes the same black and white off every channel before the mix runs).
+ * The mix multiplies red, green and blue; the temperature slider gives red what
+ * it takes from blue, so the grey aimed at is the level where those two gains
+ * average 1, and tint brings green to the same level.
  */
 function fullCastBalance(st, range, stretched) {
-  const none = { temperature: 0, tint: 0 };
-  const c = st.neutral;
-  if (!c || !(c.share > GREY_MIN) || !(c.r > 0 && c.g > 0 && c.b > 0)) return none;
-  const warm = warmth(c);
-  const between = (cool, warmer) => cool + (warmer - cool) * warm;
-  const share = castShare(castSize(st), between(COOL_FLOOR, CAST_FLOOR), between(COOL_FULL, CAST_FULL))
-    * clamp((c.share - GREY_MIN) / (GREY_FULL - GREY_MIN), 0, 1);
-  if (share === 0) return none;
+  const c = averageColour(st);
+  const warm = c.r >= c.g && c.g >= c.b;
+  const share = warm ? castShare(castSize(st)) : castShare(castSize(st), COOL_FLOOR, COOL_FULL);
+  if (share === 0) return { temperature: 0, tint: 0 };
   const after = (n) => (stretched ? Math.max(0.005, (n - range.lo) / Math.max(0.05, range.hi - range.lo)) : n);
-  // Held to what the sliders could ever answer: greys sitting on the black
-  // point would otherwise read as a cast many times their real one.
-  const red = clamp(after(c.r) / after(c.g), 0.6, 1.7);
-  const blue = clamp(after(c.b) / after(c.g), 0.6, 1.7);
+  const red = after(c.r) / after(c.g);
+  const blue = after(c.b) / after(c.g);
   const green = (2 * red * blue) / (red + blue);
   const slid = (amount, response) => Math.round(clamp((amount * share / response) * SLIDER_MAX, -CAST_MAX_SLIDER, CAST_MAX_SLIDER)) || 0;
   return {
@@ -1290,10 +1212,6 @@ const planApi = {
   CAST_FULL,
   COOL_FLOOR,
   COOL_FULL,
-  GREY_MIN,
-  GREY_FULL,
-  neutralColour,
-  warmth,
   CAST_MAX_SLIDER,
   castSize,
   castShare,
