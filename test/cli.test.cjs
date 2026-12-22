@@ -570,3 +570,26 @@ test('the container follows -o, and the result says which', { skip: !REAL }, () 
   const line = JSON.parse(r.stdout.split('\n')[0]);
   assert.equal(line.format, 'mkv');
 });
+
+/* --- the frames and the sound are the original's ------------------------ */
+
+test('the graded file has the original frames at their own times, and its sound untouched', { skip: !REAL, timeout: 120000 }, () => {
+  const made = path.join(dir, 'timing-made.mp4');
+  const source = path.join(dir, 'timing.mp4');
+  execFileSync(FFMPEG, ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=s=320x180:r=25:d=2', '-f', 'lavfi', '-i', 'sine=d=2',
+    '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', made]);
+  // The picture starting 23 ms after the sound, between two frames of the grid.
+  execFileSync(FFMPEG, ['-v', 'error', '-y', '-i', made, '-itsoffset', '0.023', '-i', made, '-map', '1:v', '-map', '0:a', '-c', 'copy', source]);
+  const out = path.join(dir, 'timing-graded.mp4');
+  const r = spawnSync(process.execPath, [CLI, source, '--auto', '-o', out, '--quiet'], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  const look = (file) => JSON.parse(execFileSync(FFPROBE, ['-v', 'error', '-count_frames', '-select_streams', 'v',
+    '-show_entries', 'stream=nb_read_frames,start_time:format=duration', '-of', 'json', file], { encoding: 'utf8' }));
+  const a = look(source);
+  const b = look(out);
+  assert.equal(b.streams[0].nb_read_frames, a.streams[0].nb_read_frames);
+  assert.ok(Math.abs(Number(b.streams[0].start_time) - Number(a.streams[0].start_time)) < 0.002, `starts ${b.streams[0].start_time}, was ${a.streams[0].start_time}`);
+  assert.ok(Math.abs(Number(b.format.duration) - Number(a.format.duration)) < 0.002, `lasts ${b.format.duration}, was ${a.format.duration}`);
+  const sound = (file) => execFileSync(FFMPEG, ['-v', 'error', '-i', file, '-map', '0:a', '-c', 'copy', '-f', 'streamhash', '-'], { encoding: 'utf8' });
+  assert.equal(sound(out), sound(source));
+});

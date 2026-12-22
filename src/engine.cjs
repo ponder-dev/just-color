@@ -61,6 +61,7 @@ const DEFAULTS = {
   audioKbps: 256,
   lossless: false,
   fullGrain: false,
+  oldTiming: false,
 };
 
 /*
@@ -73,6 +74,25 @@ const DEFAULTS = {
  * will accept is ffmpeg's business and it already knows how to say no.
  */
 const AUDIO_MODES = ['copy', 'aac', 'none'];
+
+/*
+ * Every frame keeps the time it had.
+ *
+ * Left to itself ffmpeg lays an MP4's frames on an even grid at the frame
+ * rate, so a picture that starts a fraction of a frame after its sound (common
+ * in footage from cameras and other containers) was moved to the next grid
+ * line: the file came out longer than the original, and a player or editor
+ * that reads it at a fixed rate counted one frame more. passthrough keeps each
+ * frame once, and the demux time base keeps its time exactly. An ffmpeg too
+ * old for these words (before 6.1) is given its own older one instead.
+ */
+const TIMING = ['-fps_mode', 'passthrough', '-enc_time_base:v', 'demux'];
+const OLD_TIMING = ['-vsync', '0'];
+
+function timingRefused(err) {
+  const text = String((err && (err.stderr || err.message)) || '');
+  return /Unrecognized option '(fps_mode|enc_time_base)|Invalid time base|'demux'/i.test(text);
+}
 
 /** A handle the caller can cancel through. */
 function control() {
@@ -330,6 +350,7 @@ function buildRender(job = {}, measurements = {}, opts = {}) {
     '-hide_banner', '-nostats', '-progress', 'pipe:1', '-y',
     '-i', videoPath,
     '-vf', filter,
+    ...(o.oldTiming ? OLD_TIMING : TIMING),
     '-c:v', 'libx264', '-preset', o.preset, ...quality, '-pix_fmt', 'yuv420p',
     ...audioArgs,
     '-movflags', '+faststart',
@@ -831,13 +852,23 @@ async function render(ffmpegPath, job = {}, measurements = {}, opts = {}, onProg
   let lengthNote = null;
 
   try {
-    const attempt = (audio) => {
-      const { args, durationSec } = buildRender(job, measurements, { ...opts, audio });
-      return run(ffmpegPath, [...args, tmp], {
-        durationSec,
-        ctl,
-        onProgress: (v) => onProgress({ stage: say().t('Grading'), progress: v }),
-      });
+    let oldTiming = false;
+    const attempt = async (audio) => {
+      const once = () => {
+        const { args, durationSec } = buildRender(job, measurements, { ...opts, audio, oldTiming });
+        return run(ffmpegPath, [...args, tmp], {
+          durationSec,
+          ctl,
+          onProgress: (v) => onProgress({ stage: say().t('Grading'), progress: v }),
+        });
+      };
+      try {
+        await once();
+      } catch (err) {
+        if (err.cancelled || ctl.cancelled || oldTiming || !timingRefused(err)) throw err;
+        oldTiming = true;
+        await once();
+      }
     };
 
     const wanted = opts.audio || DEFAULTS.audio;

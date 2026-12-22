@@ -86,11 +86,19 @@ test('the plainest possible job is the whole command', () => {
     '-i', '/clips/a.mp4',
     // Nothing was asked for, so the only stage is the format the encoder wants.
     '-vf', 'format=yuv420p',
+    // Every frame at the time it had, never laid on an even grid.
+    '-fps_mode', 'passthrough', '-enc_time_base:v', 'demux',
     '-c:v', 'libx264', '-preset', 'fast', '-crf', '18', '-pix_fmt', 'yuv420p',
     '-c:a', 'copy',
     '-movflags', '+faststart',
   ]);
   assert.equal(built.durationSec, 60);
+});
+
+test('an ffmpeg too old for the timing words is given its own', () => {
+  const args = engine.buildRender(job(), measured(), { oldTiming: true }).args;
+  assert.deepEqual(args.slice(args.indexOf('-vsync'), args.indexOf('-vsync') + 2), ['-vsync', '0']);
+  assert.ok(!args.includes('-fps_mode') && !args.includes('-enc_time_base:v'));
 });
 
 test('a video with no sound gets no audio stream rather than an empty one', () => {
