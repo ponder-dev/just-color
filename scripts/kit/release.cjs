@@ -8,9 +8,10 @@
  *
  *   node scripts/kit/release.cjs draft
  *       First job, tag runs only. Makes the DRAFT release for the tag, or
- *       reuses the draft an earlier attempt left. Refuses a tag whose release
- *       is already published: replacing a published asset resets its download
- *       count to zero. The title and "What changed" come from the signed tag's
+ *       reuses the draft an earlier attempt left. A tag whose release is
+ *       already published is passed over, its files kept as they are
+ *       (replacing a published file resets its download count), so "Re-run
+ *       all jobs" after only npm failed goes on to npm. The title and "What changed" come from the signed tag's
  *       own message (first line the title, the rest the changes); the download
  *       text from .github/release-notes.md. Nothing is written by hand later.
  *
@@ -67,7 +68,7 @@ function tagFits(tag, version) {
 // The first release of a tool has no previous release to compare with.
 const ALWAYS = {
   mac: [/-mac\.dmg$/, /-mac\.zip$/, /-part-mac\.tar\.gz$/],
-  linux: [/-linux-x86_64\.AppImage$/, /-part-linux-x86_64\.tar\.gz$/],
+  linux: [/-linux-x86_64\.AppImage$/, /^(?!.*-part-).*-linux-x86_64\.tar\.gz$/, /-part-linux-x86_64\.tar\.gz$/],
   windows: [/-windows-setup\.exe$/, /-windows-portable\.exe$/, /-windows\.zip$/, /-part-windows\.tar\.gz$/],
 };
 

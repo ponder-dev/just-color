@@ -11,7 +11,7 @@
     "src/kit/family.cjs": "43014ad5aa718321cd075c60600f7d9e4a2f54dcd35549716743f46cfc0083b1",
     "src/kit/turn.cjs": "0fd651ce14046daeaf234a9624bc3c8af21654070d35527468150061c48ecef8",
     "src/kit/binaries.cjs": "e199f3e71d9a70faabf7f48d7d74e1895808e3de0811d8b8bd16ed74841973a9",
-    "scripts/kit/release.cjs": "651015c857672e67dd7d039b50d31f4dc24057dda5c14376eb8cfecd43d7b681",
+    "scripts/kit/release.cjs": "414379d99a0fb33aabf0d1f46dbad2ef3ebd4bde54e8f587f91c31a9e9cb62d8",
     "scripts/kit/part.cjs": "2f6a48d30322773f4d4cf490ed234de1bad137c684dbe3c7c645acb005212dcf"
   }
 }
