@@ -2,11 +2,10 @@
   "_about": {
     "language": "German",
     "machine": true,
-    "date": "2026-12-18",
-    "run": null,
+    "date": "2026-12-22",
+    "run": 130,
     "glossary": 2,
-    "note": "Machine translated, checked back by a second reading. Corrections welcome.",
-    "reused": 1
+    "note": "Machine translated, checked back by a second reading. Corrections welcome."
   },
   "\"{grade}\" is not a grade.": "„{grade}“ ist keine gültige Farbkorrektur.",
   "\"{look}\" is not one of the looks, so the picture will be left as graded.": "„{look}“ ist keiner der Looks, daher bleibt das Bild so, wie es korrigiert ist.",
@@ -162,6 +161,7 @@
   "There is no video to grade": "Kein Video zum Korrigieren vorhanden",
   "There is no video to grade yet": "Noch kein Video zum Korrigieren vorhanden",
   "There is no video to grade yet.": "Noch kein Video zum Korrigieren vorhanden.",
+  "This copy of Just Color is missing part of itself. Download it again from ponderdev.com.": "Dieser Kopie von Just Color fehlen Teile. Laden Sie die App erneut von ponderdev.com herunter.",
   "This file does not say how long it is, so too little of it could be measured to fit, and the sliders were left as they were. Move them by hand.": "Diese Datei enthält keine Längenangabe, daher konnte zu wenig davon für eine Anpassung gemessen werden, und die Regler bleiben unverändert. Stellen Sie sie von Hand ein.",
   "This footage uses so little of the range (a black or flat picture, or noise) that stretching it would wreck the rest of the video, so the sliders were left as they were. Move them by hand.": "Diese Aufnahme nutzt so wenig vom Helligkeitsumfang (ein schwarzes oder flaches Bild oder Rauschen), dass eine Spreizung den Rest des Videos ruinieren würde, daher bleiben die Regler unverändert. Stellen Sie sie von Hand ein.",
   "This is your grade, drawn as you change it. Hold to compare (Space or Enter works too) shows the footage as shot.": "Das ist Ihre Farbkorrektur, live während Sie sie ändern. „Halten zum Vergleichen“ (oder Space bzw. Enter) zeigt die Aufnahme im Originalzustand.",

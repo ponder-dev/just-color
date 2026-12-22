@@ -1,7 +1,7 @@
 {
   "\"{grade}\" is not a grade.": {
     "where": [
-      "src/plan.js:1149"
+      "src/plan.js:1140"
     ],
     "context": [
       "problems.push({ level: 'error', message: planWords.t('\"{grade}\" is not a grade.', { grade: j.grade }) });"
@@ -9,7 +9,7 @@
   },
   "\"{look}\" is not one of the looks, so the picture will be left as graded.": {
     "where": [
-      "src/plan.js:1156"
+      "src/plan.js:1147"
     ],
     "context": [
       "message: planWords.t('\"{look}\" is not one of the looks, so the picture will be left as graded.', { look: j.look }),"
@@ -133,7 +133,7 @@
   },
   "{name} is not a LUT this can read. It reads {extensions} files.": {
     "where": [
-      "src/plan.js:1094"
+      "src/plan.js:1085"
     ],
     "context": [
       "message: planWords.t('{name} is not a LUT this can read. It reads {extensions} files.', { name: baseName(j.lut), extensions: LUT_EXTENSIONS.join(' and ') }),"
@@ -149,7 +149,7 @@
   },
   "{name} is set to {value}, outside the {min} to {max} these run between.": {
     "where": [
-      "src/plan.js:1129"
+      "src/plan.js:1120"
     ],
     "context": [
       "message: planWords.t('{name} is set to {value}, outside the {min} to {max} these run between.', { name, value: v, min: SLIDER_MIN, max: SLIDER_MAX }),"
@@ -704,7 +704,7 @@
   },
   "Nothing has been measured yet, so the automatic correction will fall back to a gentle lift rather than something fitted to this footage.": {
     "where": [
-      "src/plan.js:1117"
+      "src/plan.js:1108"
     ],
     "context": [
       "message: planWords.t('Nothing has been measured yet, so the automatic correction will fall back to a gentle lift rather than something fitted to this footage.'),"
@@ -876,7 +876,7 @@
   },
   "The automatic correction was worked out from the footage before the LUT converts it, so it will be aimed at the wrong picture. Convert first, then measure.": {
     "where": [
-      "src/plan.js:1107"
+      "src/plan.js:1098"
     ],
     "context": [
       "message: planWords.t('The automatic correction was worked out from the footage before the LUT converts it, so it will be aimed at the wrong picture. Convert first, then measure.'),"
@@ -884,7 +884,7 @@
   },
   "The black and white points are almost on top of each other, so they will be opened out to keep the picture from going to solid black and white.": {
     "where": [
-      "src/plan.js:1145"
+      "src/plan.js:1136"
     ],
     "context": [
       "problems.push({ level: 'warning', message: planWords.t('The black and white points are almost on top of each other, so they will be opened out to keep the picture from going to solid black and white.') });"
@@ -892,7 +892,7 @@
   },
   "The black and white points are not numbers, so the range will be left as it is.": {
     "where": [
-      "src/plan.js:1139"
+      "src/plan.js:1130"
     ],
     "context": [
       "problems.push({ level: 'warning', message: planWords.t('The black and white points are not numbers, so the range will be left as it is.') });"
@@ -900,7 +900,7 @@
   },
   "The black and white points sit outside the picture, so they will be pulled back to its edges.": {
     "where": [
-      "src/plan.js:1143"
+      "src/plan.js:1134"
     ],
     "context": [
       "problems.push({ level: 'warning', message: planWords.t('The black and white points sit outside the picture, so they will be pulled back to its edges.') });"
@@ -998,7 +998,7 @@
   },
   "The white point is at or below the black point, so the range will be left as it is.": {
     "where": [
-      "src/plan.js:1141"
+      "src/plan.js:1132"
     ],
     "context": [
       "problems.push({ level: 'warning', message: planWords.t('The white point is at or below the black point, so the range will be left as it is.') });"
@@ -1022,7 +1022,7 @@
   },
   "There is almost no range in this footage, so anything opening it out will bring the noise up with it.": {
     "where": [
-      "src/plan.js:1167"
+      "src/plan.js:1158"
     ],
     "context": [
       "message: planWords.t('There is almost no range in this footage, so anything opening it out will bring the noise up with it.'),"
@@ -1056,7 +1056,7 @@
   },
   "There is no video to grade yet.": {
     "where": [
-      "src/plan.js:1086"
+      "src/plan.js:1077"
     ],
     "context": [
       "problems.push({ level: 'error', message: planWords.t('There is no video to grade yet.') });"

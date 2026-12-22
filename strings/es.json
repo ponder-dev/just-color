@@ -2,11 +2,10 @@
   "_about": {
     "language": "Spanish (neutral, for Spain and Latin America)",
     "machine": true,
-    "date": "2026-12-18",
-    "run": null,
+    "date": "2026-12-22",
+    "run": 130,
     "glossary": 2,
-    "note": "Machine translated, checked back by a second reading. Corrections welcome.",
-    "reused": 1
+    "note": "Machine translated, checked back by a second reading. Corrections welcome."
   },
   "\"{grade}\" is not a grade.": "\"{grade}\" no es una corrección válida.",
   "\"{look}\" is not one of the looks, so the picture will be left as graded.": "\"{look}\" no es uno de los aspectos disponibles, así que la imagen se quedará solo con la corrección.",
@@ -170,6 +169,7 @@
   "There is no video to grade": "No hay ningún video que corregir",
   "There is no video to grade yet": "Todavía no hay ningún video que corregir",
   "There is no video to grade yet.": "Todavía no hay ningún video que corregir.",
+  "This copy of Just Color is missing part of itself. Download it again from ponderdev.com.": "A esta copia de Just Color le falta una parte. Descárgala de nuevo desde ponderdev.com.",
   "This file does not say how long it is, so too little of it could be measured to fit, and the sliders were left as they were. Move them by hand.": "Este archivo no indica su duración, así que se pudo medir demasiado poco para ajustar y los controles se dejaron como estaban. Muévelos a mano.",
   "This footage uses so little of the range (a black or flat picture, or noise) that stretching it would wreck the rest of the video, so the sliders were left as they were. Move them by hand.": "Esta grabación usa tan poco del rango (una imagen negra o plana, o ruido) que estirarla estropearía el resto del video, así que los controles se dejaron como estaban. Muévelos a mano.",
   "This is your grade, drawn as you change it. Hold to compare (Space or Enter works too) shows the footage as shot.": "Esta es tu corrección, que se actualiza mientras la cambias. Mantén para comparar (también con Space o Enter) muestra la grabación original.",
