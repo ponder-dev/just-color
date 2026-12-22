@@ -718,34 +718,39 @@ function autoCorrection(stats) {
  * correction arrives about a quarter of the size it needed to be on flat
  * footage and well short on any footage.
  *
- * FULLY works the deviations against the stretch, the way autoCorrection does
- * (the same k, the same channel gains), and neutralises the estimated grey.
- * The one thing it will not do is correct everything: a gentle warmth is very
- * often the point of the shot (golden hour, a lamp lit room, a sunset), and a
- * button that irons it out reads as a bug. So the size of the cast, measured
- * as it was recorded, decides how much of the correction is made:
+ * FULLY works against the stretch: the picture's average colour, taken past
+ * the levels stage, is made grey with both white balance sliders (temperature
+ * for red against blue, tint for green). The one thing it will not do is iron
+ * out a gentle warmth, which is very often the point of the shot (golden hour,
+ * a lamp lit room, a sunset). So a warm cast (red over green over blue, as
+ * recorded) has to be clear before it is touched:
  *
- *   under CAST_FLOOR   nothing: the cast is taken to be deliberate
+ *   under CAST_FLOOR   nothing: the warmth is taken to be deliberate
  *   CAST_FLOOR to CAST_FULL   a rising share, so there is no cliff where one
  *                      more code of cast suddenly means the whole correction
  *   CAST_FULL and over   all of it
  *
- * Both are red to blue ratios of the average colour, on the footage as
- * recorded. How they were chosen is in SWITCHES.md and in the test that
- * measures generated clips: a gentle golden hour reads about 1.19 and a strong
- * orange or blue over 1.6, so the floor sits at 1.2 and the full correction
- * at 1.4.
+ * Any other cast (blue, green, magenta) is a fault of the light or the camera,
+ * not a mood, so it is corrected from COOL_FLOOR, just above what the
+ * measurement of a neutral picture reads, and fully from COOL_FULL.
+ *
+ * All four are ratios of the strongest to the weakest channel of the average
+ * colour, on the footage as recorded. How they were chosen is in SWITCHES.md
+ * and in the test that measures generated clips: a gentle golden hour reads
+ * about 1.19 and a strong orange or blue over 1.6.
  */
 const CAST_STRENGTHS = ['fully', 'gently'];
-// The red to blue ratio of the picture's average colour, as recorded, at which
-// a cast stops being taken as deliberate (under this, nothing is corrected) and
-// at which all of it is corrected. A ratio rather than chroma codes, so a dark
+// The warm thresholds: the strongest to the weakest channel of the picture's
+// average colour, as recorded. A ratio rather than chroma codes, so a dark
 // frame and a bright one with the same cast read the same.
 const CAST_FLOOR = 1.2;
 const CAST_FULL = 1.4;
+// The same for every cast that is not a warmth.
+const COOL_FLOOR = 1.04;
+const COOL_FULL = 1.1;
 // The whole travel of the slider and no more. A cast that needs more than that
 // (a red to blue ratio past about 1.5 once stretched) is left as far corrected
-// as the slider can go, and the person has tint and saturation for the rest.
+// as the slider can go, and the person has saturation for the rest.
 const CAST_MAX_SLIDER = SLIDER_MAX;
 
 function gentleCastTemperature(st) {
@@ -777,37 +782,42 @@ function averageColour(st) {
 }
 
 /**
- * How big the cast is as recorded: the red to blue ratio, turned so it is
- * always 1 or more (1 is neutral, 1.2 is a warm or a cool tinge, 1.7 is a
- * colour you would notice from across the room).
+ * How big the cast is as recorded: the strongest channel of the average colour
+ * over the weakest (1 is neutral, 1.2 is a tinge, 1.7 is a colour you would
+ * notice from across the room).
  */
 function castSize(st) {
-  const { r, b } = averageColour(st);
-  return Math.max(r / b, b / r);
+  const { r, g, b } = averageColour(st);
+  return Math.max(r, g, b) / Math.min(r, g, b);
 }
 
 /** The share of the correction to make for a cast this size, 0 to 1. */
-function castShare(size) {
-  return clamp((size - CAST_FLOOR) / (CAST_FULL - CAST_FLOOR), 0, 1);
+function castShare(size, floor = CAST_FLOOR, full = CAST_FULL) {
+  return clamp((size - floor) / (full - floor), 0, 1);
 }
 
 /*
- * The temperature slider that makes the average colour grey, or the share of
- * it castShare allows. Grey world with green held still: red and blue are
- * given the gains that bring them to green, measured after the stretch (the
- * levels stage takes the same black and white off every channel before the
- * mix runs), and the slider, which gives red as much as it takes from blue,
- * meets the two gains halfway.
+ * The temperature and tint that make the average colour grey, or the share of
+ * them castShare allows. Grey world, measured after the stretch (the levels
+ * stage takes the same black and white off every channel before the mix runs).
+ * The mix multiplies red, green and blue; the temperature slider gives red what
+ * it takes from blue, so the grey aimed at is the level where those two gains
+ * average 1, and tint brings green to the same level.
  */
-function fullCastTemperature(st, range, stretched) {
-  const share = castShare(castSize(st));
-  if (share === 0) return 0;
+function fullCastBalance(st, range, stretched) {
   const c = averageColour(st);
+  const warm = c.r >= c.g && c.g >= c.b;
+  const share = warm ? castShare(castSize(st)) : castShare(castSize(st), COOL_FLOOR, COOL_FULL);
+  if (share === 0) return { temperature: 0, tint: 0 };
   const after = (n) => (stretched ? Math.max(0.005, (n - range.lo) / Math.max(0.05, range.hi - range.lo)) : n);
-  const rGain = clamp(after(c.g) / after(c.r), 0.7, 1.4);
-  const bGain = clamp(after(c.g) / after(c.b), 0.7, 1.4);
-  const slider = ((rGain - bGain) / 2) * share / RESPONSE.temperature * SLIDER_MAX;
-  return Math.round(clamp(slider, -CAST_MAX_SLIDER, CAST_MAX_SLIDER));
+  const red = after(c.r) / after(c.g);
+  const blue = after(c.b) / after(c.g);
+  const green = (2 * red * blue) / (red + blue);
+  const slid = (amount, response) => Math.round(clamp((amount * share / response) * SLIDER_MAX, -CAST_MAX_SLIDER, CAST_MAX_SLIDER)) || 0;
+  return {
+    temperature: slid(green / red - 1, RESPONSE.temperature),
+    tint: slid(1 - green, RESPONSE.tint),
+  };
 }
 
 /*
@@ -858,9 +868,8 @@ function autoGrade(stats, options) {
   g.shadows = Math.round(clamp((ylow - 16) * -0.35, -20, 20));
   g.highlights = Math.round(clamp((235 - yhigh) * 0.08, -20, 25));
 
-  g.temperature = strength === 'fully'
-    ? fullCastTemperature(st, range, stretched)
-    : gentleCastTemperature(st);
+  if (strength === 'fully') Object.assign(g, fullCastBalance(st, range, stretched));
+  else g.temperature = gentleCastTemperature(st);
   g.saturation = Math.round(clamp(num(st.satavg, 20) < 12 ? 28 : 12, 0, 45));
   return g;
 }
@@ -1201,6 +1210,8 @@ const planApi = {
   CAST_STRENGTHS,
   CAST_FLOOR,
   CAST_FULL,
+  COOL_FLOOR,
+  COOL_FULL,
   CAST_MAX_SLIDER,
   castSize,
   castShare,

@@ -50,6 +50,7 @@ const jobFor = (file, grade, look = 'none') => ({ video: file, grade, look, outp
 const NEUTRAL = 'gradients=s=640x360:r=25:d=3:speed=0.02:nb_colors=5:c0=0x181818:c1=0xe8e8e8:c2=0x606060:c3=0xa0a0a0:c4=0x303030:seed=3,format=gray,format=gbrp';
 const CLIPS = {
   neutral: 'colorchannelmixer=1:0:0:0:0:1:0:0:0:0:1',
+  dimBlue: 'colorchannelmixer=rr=0.72:gg=0.80:bb=0.88',
   strongBlue: 'colorchannelmixer=rr=0.6:gg=0.85:bb=1.0',
   strongOrange: 'colorchannelmixer=rr=1.0:gg=0.82:bb=0.58',
   goldenHour: 'colorchannelmixer=rr=1.0:gg=0.95:bb=0.88',
@@ -116,11 +117,23 @@ test('fully leaves a mild deliberate warmth alone, gently still moves it', () =>
   assert.notEqual(plan.autoGrade(golden, { strength: 'gently' }).temperature, 0);
 });
 
-test('fully changes only the temperature slider, and the refusals stand', () => {
+test('a cool or green cast is corrected however mild, on both white balance sliders', () => {
+  const coolish = stats(110, 134, 125);   // a mild blue, under the warm floor
+  assert.ok(plan.castSize(coolish) < plan.CAST_FLOOR && plan.castSize(coolish) > plan.COOL_FULL, `reads ${plan.castSize(coolish)}`);
+  assert.ok(plan.autoGrade(coolish, { strength: 'fully' }).temperature > 0);
+  const green = stats(110, 118, 118);
+  assert.ok(plan.autoGrade(green, { strength: 'fully' }).tint > 0, 'green is taken out with magenta');
+  const neutral = stats(110, 128, 128);
+  const g = plan.autoGrade(neutral, { strength: 'fully' });
+  assert.equal(g.temperature, 0);
+  assert.equal(g.tint, 0);
+});
+
+test('fully changes only the white balance sliders, and the refusals stand', () => {
   const orange = stats(110, 108, 146);
   const a = plan.autoGrade(orange, { strength: 'fully' });
   const b = plan.autoGrade(orange, { strength: 'gently' });
-  assert.deepEqual({ ...a, temperature: 0 }, { ...b, temperature: 0 });
+  assert.deepEqual({ ...a, temperature: 0, tint: 0 }, { ...b, temperature: 0, tint: 0 });
   const black = { ymin: 16, ylow: 17, yavg: 18, yhigh: 22, ymax: 30, uavg: 100, vavg: 160, satavg: 2 };
   assert.deepEqual(plan.autoGrade(black, { strength: 'fully' }), plan.DEFAULT_GRADE);
   assert.deepEqual(plan.autoGrade(null, { strength: 'fully' }), plan.DEFAULT_GRADE);
@@ -158,7 +171,8 @@ test('a gentle golden hour is left alone fully, and a flat grey frame is left gr
     const grey = await graded('flatGrey', strength);
     // Gently has no floor, so it may nudge by a point on the measurement's own noise.
     assert.ok(strength === 'fully' ? grey.temperature === 0 : Math.abs(grey.temperature) <= 2, `grey, ${strength}: ${grey.temperature}`);
-    assert.ok(grey.after < 1.1, `grey stays grey (${grey.after})`);
+    // The clip's own two codes of green, multiplied by the stretch of so flat a picture.
+    assert.ok(grey.after < 1.15, `grey stays grey (${grey.after})`);
   }
 });
 
@@ -169,6 +183,34 @@ test('the strong casts and the golden hour sit either side of the floor, with ro
   const blue = await read('strongBlue');
   assert.ok(golden < plan.CAST_FLOOR - 0.03 && golden > 1.05, `golden ${golden}`);
   assert.ok(orange > plan.CAST_FULL && blue > plan.CAST_FULL, `orange ${orange}, blue ${blue}`);
+});
+
+// The picture's average red, green and blue, out of 255.
+function means(file) {
+  const raw = execFileSync(FFMPEG, ['-v', 'error', '-i', file, '-vf', 'scale=160:90:flags=area,format=rgb24', '-f', 'rawvideo', '-'], { maxBuffer: 64 * 1024 * 1024 });
+  return [0, 1, 2].map((c) => {
+    let sum = 0;
+    for (let i = c; i < raw.length; i += 3) sum += raw[i];
+    return sum / (raw.length / 3);
+  });
+}
+const spread = (m) => Math.max(...m) - Math.min(...m);
+
+test('--auto takes a dark, cool clip to even channels, and leaves a neutral one neutral', { skip: !REAL, timeout: 120000 }, () => {
+  for (const [name, before, after] of [['dimBlue', 12, 6], ['neutral', null, 6]]) {
+    const file = clip(name);
+    // A neutral clip's few levels are the generator's and the 8 bit round trip
+    // through RGB, so it is also checked that no white balance was applied.
+    const out = path.join(work, `${name}-auto.mp4`);
+    const r = cli([file, '--auto', '-o', out, '--quiet']);
+    assert.equal(r.status, 0, r.stderr);
+    if (before) assert.ok(spread(means(file)) > before, `${name} starts tinted: ${means(file)}`);
+    else {
+      const g = JSON.parse(cli([file, '--auto', '--dry-run', '--json']).stdout.split('\n')[0]).grade;
+      assert.deepEqual([g.temperature, g.tint], [0, 0]);
+    }
+    assert.ok(spread(means(out)) < after, `${name} comes out even: ${means(out)}`);
+  }
 });
 
 /* --- cast strength on the command line ---------------------------------- */
