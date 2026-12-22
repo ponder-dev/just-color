@@ -1015,7 +1015,7 @@ function buildChoices() {
 function showCastNote() {
   $('cast-note').textContent = $('cast').value === 'gently'
     ? t('Fit to this footage moves a colour cast part of the way. Safe for footage that is meant to look warm or cool.')
-    : t('Fit to this footage neutralises a clear colour cast, and leaves a mild warmth (a golden hour, a lamp) alone.');
+    : t('Fit to this footage takes a colour cast out of the greys and leaves a mild warmth (a golden hour, a lamp) alone. With next to no grey in the picture, its colour is left as shot.');
 }
 $('cast').addEventListener('change', () => {
   settings.set('cast', $('cast').value);

@@ -203,7 +203,7 @@ app.whenReady().then(async () => {
   if (!/"cast":"gently"/.test(String(kept))) problems.push('the cast choice was not kept: ' + kept);
   await change('cast', 'fully');
   const castNote = await text('cast-note');
-  if (!/neutralises a clear colour cast/.test(castNote)) problems.push('the cast note does not follow the choice: ' + castNote);
+  if (!/takes a colour cast out of the greys/.test(castNote)) problems.push('the cast note does not follow the choice: ' + castNote);
   await evalIn(`document.getElementById('auto').click()`);
   await snap('editor-dark');
 
