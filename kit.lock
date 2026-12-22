@@ -12,6 +12,6 @@
     "src/kit/turn.cjs": "0fd651ce14046daeaf234a9624bc3c8af21654070d35527468150061c48ecef8",
     "src/kit/binaries.cjs": "e199f3e71d9a70faabf7f48d7d74e1895808e3de0811d8b8bd16ed74841973a9",
     "scripts/kit/release.cjs": "651015c857672e67dd7d039b50d31f4dc24057dda5c14376eb8cfecd43d7b681",
-    "scripts/kit/part.cjs": "f4da2052ee557358ab0f0d8f1d82900ecfdb3afabc2b063095c836dbcdbeb36a"
+    "scripts/kit/part.cjs": "2f6a48d30322773f4d4cf490ed234de1bad137c684dbe3c7c645acb005212dcf"
   }
 }

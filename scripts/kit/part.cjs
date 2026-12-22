@@ -82,7 +82,14 @@ function make(platform, { dist = path.join(ROOT, 'dist') } = {}) {
   let needsFfmpeg = false;
   for (const name of fs.readdirSync(res).sort()) {
     const full = path.join(res, name);
-    if (name === 'ffmpeg') { needsFfmpeg = true; continue; }
+    if (name === 'ffmpeg') {
+      // The shared ffmpeg and ffprobe stay out; anything else a tool keeps in
+      // that folder (Just Sound's deep-filter) is its own and goes in.
+      needsFfmpeg = true;
+      const own = fs.readdirSync(full).filter((f) => !/^ff(mpeg|probe)([-.]|$)/.test(f));
+      for (const f of own) fs.cpSync(path.join(full, f), path.join(stage, 'ffmpeg', f), { recursive: true });
+      continue;
+    }
     if (SKIP.has(name) || name.endsWith('.lproj')) continue;
     const st = fs.statSync(full);
     // app.asar is the one file; every other part of a part is a folder.
