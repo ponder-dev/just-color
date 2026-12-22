@@ -33,7 +33,7 @@ const main = require('../src/main.cjs');
 if (!require('electron').shell.openExternal.kitGuard) throw new Error('shell.openExternal is not guarded');
 const { dress, fitCheck } = require('../src/kit/window.cjs');
 const switches = require('../src/switches.js');
-const binaries = require('../src/binaries.cjs');
+const binaries = require('../src/kit/binaries.cjs');
 main.registerHandlers();
 
 const ROOT = path.join(__dirname, '..');
@@ -44,8 +44,8 @@ const problems = [];
 let FFMPEG = null;
 let FFPROBE = null;
 try {
-  FFMPEG = binaries.resolve('ffmpeg', [path.join(ROOT, 'vendor', 'ffmpeg')]);
-  FFPROBE = binaries.resolve('ffprobe', [path.join(ROOT, 'vendor', 'ffmpeg')]);
+  FFMPEG = binaries.binary('ffmpeg', { root: path.join(__dirname, '..'), allowPath: true });
+  FFPROBE = binaries.binary('ffprobe', { root: path.join(__dirname, '..'), allowPath: true });
 } catch (err) { /* skipped below */ }
 
 app.on('window-all-closed', () => {});

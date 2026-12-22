@@ -19,11 +19,10 @@ const os = require('node:os');
 const path = require('node:path');
 
 const CLI = path.join(__dirname, '..', 'src', 'cli.cjs');
-const binaries = require('../src/binaries.cjs');
-const VENDOR = [path.join(__dirname, '..', 'vendor', 'ffmpeg')];
+const binaries = require('../src/kit/binaries.cjs');
 let FFMPEG = null;
 let FFPROBE = null;
-try { FFMPEG = binaries.resolve('ffmpeg', VENDOR); FFPROBE = binaries.resolve('ffprobe', VENDOR); } catch (e) { FFMPEG = null; }
+try { FFMPEG = binaries.binary('ffmpeg', { root: path.join(__dirname, '..'), allowPath: true }); FFPROBE = binaries.binary('ffprobe', { root: path.join(__dirname, '..'), allowPath: true }); } catch (e) { FFMPEG = null; }
 const REAL = Boolean(FFMPEG && FFPROBE);
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'justcolor-contract-'));

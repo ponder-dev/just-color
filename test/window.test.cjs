@@ -55,7 +55,7 @@ if (!require('electron').shell.openExternal.kitGuard) throw new Error('shell.ope
 const { dress, fitCheck } = require('../src/kit/window.cjs');
 main.registerHandlers();
 
-const binaries = require('../src/binaries.cjs');
+const binaries = require('../src/kit/binaries.cjs');
 const ROOT = path.join(__dirname, '..');
 const RENDERER = path.join(ROOT, 'src', 'renderer');
 const shot = process.argv[2];
@@ -470,7 +470,7 @@ app.whenReady().then(async () => {
   // would for a person. Needs ffmpeg to make a clip; without one this part is
   // skipped, as the command line tests are.
   let ffmpeg = null;
-  try { ffmpeg = binaries.resolve('ffmpeg', [path.join(ROOT, 'vendor', 'ffmpeg')]); } catch (err) { ffmpeg = null; }
+  try { ffmpeg = binaries.binary('ffmpeg', { root: path.join(__dirname, '..'), allowPath: true }); } catch (err) { ffmpeg = null; }
   if (ffmpeg) {
     const work = fs.mkdtempSync(path.join(os.tmpdir(), 'justcolor-window-'));
     const makeClip = (file, size = '320x240') => execFileSync(ffmpeg, ['-hide_banner', '-loglevel', 'error', '-y',

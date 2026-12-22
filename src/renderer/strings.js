@@ -117,6 +117,7 @@
   "MKV video": "Video MKV",
   "MOV video": "Video MOV",
   "MP4 video": "Video MP4",
+  "Needs a Japanese font installed on this computer": "Requiere una fuente japonesa instalada en este equipo",
   "Next: {tool}": "Siguiente: {tool}",
   "Next: {tool}, then {n} more step|Next: {tool}, then {n} more steps": {
    "one": "Siguiente: {tool} y luego {n} paso más",
@@ -508,6 +509,7 @@
   "MKV video": "Vídeo MKV",
   "MOV video": "Vídeo MOV",
   "MP4 video": "Vídeo MP4",
+  "Needs a Japanese font installed on this computer": "Requer uma fonte japonesa instalada neste computador",
   "Next: {tool}": "A seguir: {tool}",
   "Next: {tool}, then {n} more step|Next: {tool}, then {n} more steps": {
    "one": "A seguir: {tool} e depois mais {n} etapa",
@@ -899,6 +901,7 @@
   "MKV video": "Vidéo MKV",
   "MOV video": "Vidéo MOV",
   "MP4 video": "Vidéo MP4",
+  "Needs a Japanese font installed on this computer": "Nécessite une police japonaise installée sur cet ordinateur",
   "Next: {tool}": "Ensuite : {tool}",
   "Next: {tool}, then {n} more step|Next: {tool}, then {n} more steps": {
    "one": "Ensuite : {tool}, puis {n} autre étape",
@@ -1280,6 +1283,7 @@
   "MKV video": "MKV-Video",
   "MOV video": "MOV-Video",
   "MP4 video": "MP4-Video",
+  "Needs a Japanese font installed on this computer": "Erfordert eine auf diesem Computer installierte japanische Schrift",
   "Next: {tool}": "Als Nächstes: {tool}",
   "Next: {tool}, then {n} more step|Next: {tool}, then {n} more steps": {
    "one": "Als Nächstes: {tool}, dann noch {n} Schritt",
@@ -1639,6 +1643,7 @@
   "MKV video": "MKV動画",
   "MOV video": "MOV動画",
   "MP4 video": "MP4動画",
+  "Needs a Japanese font installed on this computer": "このコンピュータに日本語フォントのインストールが必要です",
   "Next: {tool}": "次：{tool}",
   "Next: {tool}, then {n} more step|Next: {tool}, then {n} more steps": {
    "other": "次は{tool}、その後あと{n}ステップ"

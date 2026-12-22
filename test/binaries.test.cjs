@@ -1,8 +1,8 @@
 'use strict';
 
 /*
- * Finding ffmpeg: the bundled copy first and only if it can run, then PATH,
- * searched by walking it rather than by asking which or where.
+ * Where ffmpeg and the built-in LUT are found: the kit's one lookup
+ * (src/kit/binaries.cjs), as this tool calls it.
  *
  *   node test/binaries.test.cjs
  */
@@ -13,84 +13,63 @@ const os = require('node:os');
 const path = require('node:path');
 const { test } = require('node:test');
 
-const binaries = require('../src/binaries.cjs');
+const binaries = require('../src/kit/binaries.cjs');
 
-const win = process.platform === 'win32';
-const EXE = win ? '.exe' : '';
+const EXE = process.platform === 'win32' ? '.exe' : '';
 
 function scratch() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'binaries-'));
 }
 
-function put(dir, name, mode) {
+function put(dir, name) {
+  fs.mkdirSync(dir, { recursive: true });
   const file = path.join(dir, name + EXE);
-  fs.writeFileSync(file, '#!/bin/sh\nexit 0\n');
-  if (!win) fs.chmodSync(file, mode);
+  fs.writeFileSync(file, '#!/bin/sh\nexit 0\n', { mode: 0o755 });
   return file;
 }
 
-function clean(...dirs) {
-  for (const d of dirs) fs.rmSync(d, { recursive: true, force: true });
+function withEnv(env, run) {
+  const saved = { ...process.env };
+  try {
+    Object.assign(process.env, env);
+    return run();
+  } finally {
+    for (const k of Object.keys(env)) {
+      if (k in saved) process.env[k] = saved[k];
+      else delete process.env[k];
+    }
+  }
 }
 
-test('a file in the bundled folder that cannot run is skipped', { skip: win && 'no execute bit on Windows' }, () => {
-  const bundled = scratch();
-  const onPath = scratch();
-  const saved = process.env.PATH;
+test('the Tool Belt\'s shared ffmpeg comes before the tool\'s own copy', () => {
+  const shared = scratch();
+  const root = scratch();
   try {
-    put(bundled, 'ffmpeg', 0o644);
-    const good = put(onPath, 'ffmpeg', 0o755);
-    assert.equal(binaries.fromDir(bundled, 'ffmpeg'), null);
-    process.env.PATH = onPath;
-    assert.equal(binaries.resolve('ffmpeg', [bundled]), good);
+    const theirs = put(shared, 'ffmpeg');
+    put(path.join(root, 'vendor', 'ffmpeg'), 'ffmpeg');
+    withEnv({ JUST_SHARED_FFMPEG: shared }, () => {
+      assert.equal(binaries.binary('ffmpeg', { root, allowPath: false }), theirs);
+    });
   } finally {
-    process.env.PATH = saved;
-    clean(bundled, onPath);
+    for (const d of [shared, root]) fs.rmSync(d, { recursive: true, force: true });
   }
 });
 
-test('a runnable bundled file wins over one on PATH', () => {
-  const bundled = scratch();
+test('the desktop app never looks on PATH, and says its own sentence', () => {
+  const root = scratch();
   const onPath = scratch();
-  const saved = process.env.PATH;
   try {
-    const mine = put(bundled, 'ffmpeg', 0o755);
-    put(onPath, 'ffmpeg', 0o755);
-    process.env.PATH = onPath;
-    assert.equal(binaries.resolve('ffmpeg', [bundled]), mine);
+    const theirs = put(onPath, 'ffmpeg');
+    withEnv({ PATH: `${onPath}${path.delimiter}${process.env.PATH}` }, () => {
+      assert.throws(() => binaries.binary('ffmpeg', { root, allowPath: false, missing: () => 'Download it again.' }), /Download it again/);
+      assert.equal(binaries.binary('ffmpeg', { root, allowPath: true }).toLowerCase(), theirs.toLowerCase(), 'the command line does look there');
+    });
   } finally {
-    process.env.PATH = saved;
-    clean(bundled, onPath);
+    for (const d of [root, onPath]) fs.rmSync(d, { recursive: true, force: true });
   }
 });
 
-test('a PATH entry is found without which or where, and a folder of that name is not a program', () => {
-  const dirA = scratch();
-  const dirB = scratch();
-  const saved = process.env.PATH;
-  try {
-    fs.mkdirSync(path.join(dirA, 'ffprobe' + EXE));
-    const real = put(dirB, 'ffprobe', 0o755);
-    // Only these two on PATH, so which and where could not have been run.
-    process.env.PATH = [dirA, dirB].join(path.delimiter);
-    assert.equal(binaries.fromPath('ffprobe'), real);
-    assert.equal(binaries.fromPath('not-a-program-here'), null);
-  } finally {
-    process.env.PATH = saved;
-    clean(dirA, dirB);
-  }
-});
-
-test('the packaged app never looks on PATH, and nothing found is a plain error', () => {
-  const empty = scratch();
-  const onPath = scratch();
-  const saved = process.env.PATH;
-  try {
-    put(onPath, 'ffmpeg', 0o755);
-    process.env.PATH = onPath;
-    assert.throws(() => binaries.resolve('ffmpeg', [empty], false), /not found|missing/);
-  } finally {
-    process.env.PATH = saved;
-    clean(empty, onPath);
-  }
+test('the built-in LUT is found in this tool\'s own folder', () => {
+  const root = path.join(__dirname, '..');
+  assert.equal(binaries.data('luts', { root }), path.join(root, 'luts'));
 });

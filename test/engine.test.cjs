@@ -616,11 +616,10 @@ test('a LUT that has gone missing since it was chosen leaves the preview ungrade
 // ---------- reading and writing real files (needs ffmpeg, skips without it) ----------
 
 const { execFileSync } = require('node:child_process');
-const binaries = require('../src/binaries.cjs');
-const VENDOR = [path.join(__dirname, '..', 'vendor', 'ffmpeg')];
+const binaries = require('../src/kit/binaries.cjs');
 let FFMPEG = null;
 let FFPROBE = null;
-try { FFMPEG = binaries.resolve('ffmpeg', VENDOR); FFPROBE = binaries.resolve('ffprobe', VENDOR); } catch (e) { /* none */ }
+try { FFMPEG = binaries.binary('ffmpeg', { root: path.join(__dirname, '..'), allowPath: true }); FFPROBE = binaries.binary('ffprobe', { root: path.join(__dirname, '..'), allowPath: true }); } catch (e) { /* none */ }
 const real = { skip: FFMPEG ? false : 'no ffmpeg here' };
 
 const media = fs.mkdtempSync(path.join(os.tmpdir(), 'justcolor-engine-'));

@@ -64,7 +64,7 @@ const fs = require('node:fs');
 process.env.JUST_TEST_NO_WINDOW = '1';
 const main = require('../src/main.cjs');
 if (!require('electron').shell.openExternal.kitGuard) throw new Error('shell.openExternal is not guarded, so a click in this test could open the real browser (KIT_NO_EXTERNAL and the kit guard in src/kit/window.cjs)');
-const binaries = require('../src/binaries.cjs');
+const binaries = require('../src/kit/binaries.cjs');
 const plan = require('../src/plan.js');
 const engine = require('../src/engine.cjs');
 main.registerHandlers();
@@ -84,7 +84,7 @@ const H = 180;
 const problems = [];
 
 let FFMPEG = null;
-try { FFMPEG = binaries.resolve('ffmpeg', [path.join(ROOT, 'vendor', 'ffmpeg')]); } catch (err) { FFMPEG = null; }
+try { FFMPEG = binaries.binary('ffmpeg', { root: path.join(__dirname, '..'), allowPath: true }); } catch (err) { FFMPEG = null; }
 
 app.on('window-all-closed', () => {});
 

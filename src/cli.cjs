@@ -28,18 +28,14 @@ const path = require('node:path');
 const plan = require('./plan.js');
 const switches = require('./switches.js');
 const engine = require('./engine.cjs');
-const binaries = require('./binaries.cjs');
+const binaries = require('./kit/binaries.cjs');
 const { scan, resultsFolder, resultDir, VERSION: KIT_VERSION } = require('./kit/scan.cjs');
 
-// Inside a packaged app the extras sit in the app's resources folder (as
-// extraResources put them), not in vendor/. Run that way, by the tool belt or
-// anyone, process.resourcesPath says where; under plain node it is undefined
-// and only vendor/ is looked in. The built-in LUT is one of those extras: it
-// has to sit outside the asar, because ffmpeg is a separate process and cannot
-// read inside one.
-const packaged = (name) => (process.resourcesPath ? [path.join(process.resourcesPath, name)] : []);
-const VENDOR = [...packaged('ffmpeg'), path.join(__dirname, '..', 'vendor', 'ffmpeg')];
-const BUILT_IN_LUTS = [...packaged('luts'), path.join(__dirname, '..', 'luts')];
+// ffmpeg and the built-in LUT are looked for by the kit's one lookup, from this
+// tool's own folder. The built-in LUT has to sit outside the asar in a packaged
+// app, because ffmpeg is a separate process and cannot read inside one.
+const ROOT = path.join(__dirname, '..');
+const BUILT_IN_LUTS = [binaries.data('luts', { root: ROOT })].filter(Boolean);
 const PKG = require('../package.json');
 const VERSION = PKG.version;
 
@@ -678,8 +674,8 @@ async function main(argv) {
   let ffprobe;
   let ffmpeg;
   try {
-    ffprobe = binaries.resolve('ffprobe', VENDOR);
-    ffmpeg = binaries.resolve('ffmpeg', VENDOR);
+    ffprobe = binaries.binary('ffprobe', { root: ROOT, allowPath: true });
+    ffmpeg = binaries.binary('ffmpeg', { root: ROOT, allowPath: true });
   } catch (err) {
     throw Object.assign(err, { code: 'no-ffmpeg' });
   }

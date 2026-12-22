@@ -34,7 +34,7 @@ const { Readable } = require('node:stream');
 const plan = require('./plan.js');
 const switches = require('./switches.js');
 const engine = require('./engine.cjs');
-const binaries = require('./binaries.cjs');
+const binaries = require('./kit/binaries.cjs');
 const { scan, resultsFolder, resultDir } = require('./kit/scan.cjs');
 
 // The tool's own version, from its package.json. Not app.getVersion(): run by
@@ -73,34 +73,24 @@ let lastOpenDir = null;
 
 /* --- the bundled parts ------------------------------------------------- */
 
-function resourceDir(name) {
-  return app.isPackaged
-    ? path.join(process.resourcesPath, name)
-    : path.join(__dirname, '..', name);
-}
+const ROOT = path.join(__dirname, '..');
 
 // A packaged app must never fall back to a system ffmpeg: somebody who
 // downloaded a finished app should not discover it needs a video encoder
-// installing. The command line is the opposite and does fall back, which is
-// why the two share a resolver with a flag rather than each having their own.
-// Run from source the app may fall back too, as Just Caption does, because a
-// checkout on a platform with no vendored build (Linux arm64) has nothing else.
-// Packaged, electron-builder copies vendor/ffmpeg to resources/ffmpeg. From
-// source it is still in vendor/, so resourceDir('ffmpeg') would point at a
-// folder that does not exist and every video failed to measure.
-function ffmpegDir() {
-  return app.isPackaged
-    ? path.join(process.resourcesPath, 'ffmpeg')
-    : path.join(__dirname, '..', 'vendor', 'ffmpeg');
-}
-
-// Looked up once. Run from source the lookup can shell out to where or which,
-// which blocks the main process (on Windows that is the whole window going
-// "Not Responding") for as long as the system takes, and used to happen on
-// every probe and every grade.
+// installing. Run from source the app may fall back, as Just Caption does,
+// because a checkout on a platform with no vendored build has nothing else.
+// The command line falls back too. Where each copy is looked for is the kit's
+// one lookup (src/kit/binaries.cjs). Looked up once: the PATH search shells out
+// to where or which, which blocks the main process.
 const found = new Map();
 function binary(name) {
-  if (!found.has(name)) found.set(name, binaries.resolve(name, [ffmpegDir()], !app.isPackaged));
+  if (!found.has(name)) {
+    found.set(name, binaries.binary(name, {
+      root: ROOT,
+      allowPath: !app.isPackaged,
+      missing: () => words.t('This copy of Just Color is missing part of itself. Download it again from ponderdev.com.'),
+    }));
+  }
   return found.get(name);
 }
 
@@ -113,7 +103,7 @@ function binary(name) {
  * else is a file the person using the app went and chose.
  */
 function builtInLuts() {
-  return engine.listLuts([{ dir: resourceDir('luts'), builtIn: true }]);
+  return engine.listLuts([{ dir: binaries.data('luts', { root: ROOT }), builtIn: true }]);
 }
 
 /* --- serving the files to the page ------------------------------------- */

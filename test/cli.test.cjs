@@ -27,13 +27,12 @@ const path = require('node:path');
 
 const CLI = path.join(__dirname, '..', 'src', 'cli.cjs');
 const plan = require('../src/plan.js');
-const binaries = require('../src/binaries.cjs');
-const VENDOR = [path.join(__dirname, '..', 'vendor', 'ffmpeg')];
+const binaries = require('../src/kit/binaries.cjs');
 
 let FFMPEG = null;
-try { FFMPEG = binaries.resolve('ffmpeg', VENDOR); } catch (err) { FFMPEG = null; }
+try { FFMPEG = binaries.binary('ffmpeg', { root: path.join(__dirname, '..'), allowPath: true }); } catch (err) { FFMPEG = null; }
 let FFPROBE = null;
-try { FFPROBE = binaries.resolve('ffprobe', VENDOR); } catch (err) { FFPROBE = null; }
+try { FFPROBE = binaries.binary('ffprobe', { root: path.join(__dirname, '..'), allowPath: true }); } catch (err) { FFPROBE = null; }
 const REAL = Boolean(FFMPEG && FFPROBE);
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'justcolor-cli-'));

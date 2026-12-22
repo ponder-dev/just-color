@@ -23,15 +23,15 @@ const path = require('node:path');
 const plan = require('../src/plan.js');
 const engine = require('../src/engine.cjs');
 const switches = require('../src/switches.js');
-const binaries = require('../src/binaries.cjs');
+const binaries = require('../src/kit/binaries.cjs');
 
 const ROOT = path.join(__dirname, '..');
 const CLI = path.join(ROOT, 'src', 'cli.cjs');
 let FFMPEG = null;
 let FFPROBE = null;
 try {
-  FFMPEG = binaries.resolve('ffmpeg', [path.join(ROOT, 'vendor', 'ffmpeg')]);
-  FFPROBE = binaries.resolve('ffprobe', [path.join(ROOT, 'vendor', 'ffmpeg')]);
+  FFMPEG = binaries.binary('ffmpeg', { root: path.join(__dirname, '..'), allowPath: true });
+  FFPROBE = binaries.binary('ffprobe', { root: path.join(__dirname, '..'), allowPath: true });
 } catch (err) { /* the picture tests skip */ }
 const REAL = Boolean(FFMPEG && FFPROBE);
 
