@@ -110,9 +110,7 @@ folder in.
 `--auto` takes a colour cast out (`--cast fully`, the default), read off the
 greys in the picture: blue, green or magenta even when it is mild, while a mild
 deliberate warmth, a golden hour or a lamp lit room, is left alone. A picture
-with next to no grey in it, a lawn or open sea, keeps its colour, and so does
-one that is mostly one pale colour, a sky: a cast has to show at more than one
-brightness, shadows, middles or highlights.
+with next to no grey in it, a lawn or open sea, keeps its colour.
 `--cast gently` is how it worked before: a cast is moved only a part of the
 way. In the window it is "How strongly to correct colour", kept between runs.
 
