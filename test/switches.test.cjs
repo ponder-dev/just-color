@@ -78,7 +78,14 @@ test('the defaults are the owner\'s: full correction, capped grain, the lossless
 
 /* --- cast strength: the arithmetic -------------------------------------- */
 
-const stats = (y, u, v, extra = {}) => ({ ymin: 20, ylow: 40, yavg: y, yhigh: 200, ymax: 220, uavg: u, vavg: v, satavg: 30, ...extra });
+const measuredStats = (y, u, v, extra = {}) => ({ ymin: 20, ylow: 40, yavg: y, yhigh: 200, ymax: 220, uavg: u, vavg: v, satavg: 30, ...extra });
+// A made up picture that is grey all over, so its greys are its average colour.
+function stats(y, u, v) {
+  const yy = (y - 16) / 219;
+  const du = (u - 128) / 224;
+  const dv = (v - 128) / 224;
+  return measuredStats(y, u, v, { neutral: { share: 1, r: yy + 1.5748 * dv, g: yy - 0.1873 * du - 0.4681 * dv, b: yy + 1.8556 * du } });
+}
 
 test('the share of the correction rises from nothing at the floor to all of it at the top', () => {
   assert.equal(plan.castShare(1), 0);
@@ -210,6 +217,66 @@ test('--auto takes a dark, cool clip to even channels, and leaves a neutral one 
       assert.deepEqual([g.temperature, g.tint], [0, 0]);
     }
     assert.ok(spread(means(out)) < after, `${name} comes out even: ${means(out)}`);
+  }
+});
+
+/* --- only the greys say what the light is -------------------------------- */
+
+const grey = (r, g, b, share = 1) => measuredStats(110, 128, 128, { neutral: { share, r, g, b } });
+const balance = (st) => {
+  const g = plan.autoGrade(st, { strength: 'fully' });
+  return [g.temperature, g.tint];
+};
+
+test('no step where red meets green: a code either side gives nearly the same correction', () => {
+  const at = (r, g, b) => balance(grey(r / 255, g / 255, b / 255));
+  const apart = (a, b) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]));
+  assert.ok(apart(at(130, 128, 115), at(128, 130, 115)) <= 3);
+  // The strongest casts move about five points a code, and here two channels
+  // change by one each; the old warm or not warm switch jumped by 47.
+  for (let blue = 60; blue <= 127; blue++) {
+    assert.ok(apart(at(128, 127, blue), at(127, 128, blue)) <= 10, `blue ${blue}`);
+  }
+});
+
+test('next to no grey corrects nothing, and the correction fades in with the greys', () => {
+  const blue = (share) => balance(grey(0.4, 0.45, 0.5, share));
+  assert.deepEqual(blue(plan.GREY_MIN - 0.01), [0, 0]);
+  const half = blue((plan.GREY_MIN + plan.GREY_FULL) / 2)[0];
+  assert.ok(half > 0 && half < blue(1)[0], `${half} against ${blue(1)[0]}`);
+});
+
+test('grey is counted by saturation, leaving out black and clipped pixels', () => {
+  const pixels = (...list) => Buffer.from(list.flat());
+  const got = plan.neutralColour(pixels([100, 110, 120], [80, 120, 40], [5, 5, 5], [255, 255, 255]));
+  assert.equal(got.share, 0.25);
+  assert.ok(Math.abs(got.b - 120 / 255) < 1e-9);
+  assert.equal(plan.neutralColour(Buffer.alloc(0)), null);
+});
+
+// Mostly one colour, with or without a few grey things in it.
+const SCENES = {
+  lawn: ['0x50782a', '0x6a9636'],
+  sea: ['0x1f6f96', '0x2d8ab0'],
+  sunset: ['0xe8742a', '0xf29a48'],
+};
+function scene(name, withGreys) {
+  const [a, b] = SCENES[name];
+  const file = path.join(work, `${name}-${withGreys ? 'greys' : 'bare'}.mp4`);
+  const greys = withGreys ? ',drawbox=x=40:y=250:w=160:h=80:color=0x808080:t=fill,drawbox=x=420:y=40:w=120:h=80:color=0xc0c0c0:t=fill' : '';
+  execFileSync(FFMPEG, ['-v', 'error', '-y', '-f', 'lavfi', '-i', `gradients=s=640x360:r=25:d=2:speed=0.02:c0=${a}:c1=${b}:seed=5,format=gbrp${greys},format=yuv420p`,
+    '-c:v', 'libx264', '-crf', '14', file]);
+  return file;
+}
+
+test('a lawn, the sea and a sunset keep their colour, with a few greys in them or none', { skip: !REAL, timeout: 180000 }, async () => {
+  for (const name of Object.keys(SCENES)) {
+    for (const withGreys of [true, false]) {
+      const m = await engine.probe(bins(), scene(name, withGreys));
+      const got = balance(m.stats);
+      assert.ok(got.every((v) => Math.abs(v) <= 4), `${name}, ${withGreys ? 'with' : 'no'} greys: ${got}, ${JSON.stringify(m.stats.neutral)}`);
+      if (withGreys) assert.ok(m.stats.neutral.share > plan.GREY_FULL, `${name}: the greys were seen (${m.stats.neutral.share})`);
+    }
   }
 });
 

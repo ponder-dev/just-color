@@ -562,6 +562,27 @@ async function probeStats(ffmpeg, file, at = 5, lut = null) {
 }
 
 /*
+ * The greys of one moment, for the colour cast: the same four frames, small,
+ * as RGB (after the LUT when there is one, and converted the way the grade's own
+ * RGB filters convert them), handed to plan.neutralColour. Sampled rather than
+ * averaged down (neighbor), so that no pixel is a mix of two colours that
+ * happens to look grey. Null when nothing could be read.
+ */
+async function probeNeutral(ffmpeg, file, at = 5, lut = null) {
+  const graph = [...(lut ? [`lut3d=file=${escapeFilterValue(lut)}`] : []), 'scale=192:108:flags=neighbor', 'format=rgb24'].join(',');
+  const parts = await new Promise((resolve) => {
+    const child = spawn(ffmpeg, ['-v', 'error', '-ss', String(at), '-i', file, '-an', '-vf', graph,
+      '-frames:v', '4', '-f', 'rawvideo', 'pipe:1'], { windowsHide: true });
+    const got = [];
+    child.stdout.on('data', (b) => got.push(b));
+    child.stderr.on('data', () => {});
+    child.on('error', () => resolve([]));
+    child.on('close', () => resolve(got));
+  });
+  return plan.neutralColour(Buffer.concat(parts));
+}
+
+/*
  * Measure the video once.
  *
  * `bins` is the ffprobe path, or { ffprobe, ffmpeg } when the caller can also
@@ -661,7 +682,9 @@ async function probe(bins, file, opts = {}) {
       ? (d < 2 ? [0.2, 0.5, 0.8] : [0.1, 0.3, 0.5, 0.7, 0.9]).map((f) => d * f)
       : [0, 1, 2, 4, 8];
     const moments = [];
-    for (const at of spots) moments.push(await probeStats(ffmpeg, file, at, lut));
+    for (const at of spots) {
+      moments.push({ ...await probeStats(ffmpeg, file, at, lut), neutral: await probeNeutral(ffmpeg, file, at, lut) });
+    }
     measurements.stats = plan.combineMoments(moments, { knownLength });
   }
   return measurements;

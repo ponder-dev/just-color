@@ -14,7 +14,7 @@ neutralise it, and should it touch a warmth that was meant?
 
 | Option | What it does |
 | --- | --- |
-| `fully` (default) | Works against the stretch and makes the average colour grey, with temperature (red against blue) and tint (green). A mild warmth is left alone (see the thresholds). |
+| `fully` (default) | Reads the cast off the picture's greys and takes it out, against the stretch, with temperature (red against blue) and tint (green). A mild warmth is left alone, and so is a picture with next to no grey (see below). |
 | `gently` | The earlier behaviour, untouched: temperature from the raw deviations. |
 
 Why `fully` is the default: measured on generated clips (see the test), the
@@ -24,22 +24,33 @@ by). Fully takes a strong orange from 1.75 (strongest over weakest channel of
 the average colour) to 1.32 and a strong blue from 1.70 to 1.22, against 1.89
 and 1.76 gently, and stops there only because the sliders run out of travel.
 
-The thresholds are that same ratio, as recorded. A warm cast (red over green
-over blue) is left alone under `plan.CAST_FLOOR` 1.2, corrected fully over
-`plan.CAST_FULL` 1.4, and in a rising share between, so there is no cliff.
-Every other cast (blue, green, magenta) is corrected from `plan.COOL_FLOOR`
-1.04 and fully from `plan.COOL_FULL` 1.1, because it is a fault of the light or
-the camera rather than a mood. From the generated clips: a gentle golden hour
-reads 1.14 to 1.19, a mild warm 1.08, a neutral picture 1.02 to 1.03 and a flat
-grey frame 1.02, a moderate warmth 1.30, a strong orange 1.75, a strong blue
-1.70.
+Only greys are read, because a light or a camera that is off tints what should
+be grey, while a lawn, the sea or a sunset sky is its own colour. A pixel
+counts fully up to a saturation of 0.25, less and less up to 0.48 (where the
+greys under a strong cast still are), and not at all above, nor when it is near
+black or clipped. Under 4 percent of the picture grey (`plan.GREY_MIN`),
+nothing is corrected; from 8 percent (`plan.GREY_FULL`), all of it, and a
+rising share between.
+
+The other thresholds are the same ratio, of the greys, as recorded. An orange
+cast is left alone under `plan.CAST_FLOOR` 1.2 and corrected fully from
+`plan.CAST_FULL` 1.4. A blue, green or magenta one is corrected from
+`plan.COOL_FLOOR` 1.04 and fully from `plan.COOL_FULL` 1.1, because it is a
+fault of the light or the camera rather than a mood. Between the two hues both
+thresholds slide with the hue, so no small change of colour makes a jump.
+
+A pale colour that fills the picture (a sky blue of saturation up to about
+0.48, pale sand) cannot be told from a tinted grey, and is read as one.
+Lowering `GREY_SATURATION` spares more of those and gives up correcting the
+strongest casts, whose greys are just as coloured. `--cast gently` or the
+sliders are the way out for such a clip.
 
 How to flip it:
 - Command line: `--cast fully|gently`.
 - Window: "How strongly to correct colour" (Fully / Gently), kept between runs.
 - Default for both: `castStrength` in `src/switches.js`.
-- Thresholds: `CAST_FLOOR`, `CAST_FULL`, `COOL_FLOOR`, `COOL_FULL` in
-  `src/plan.js`.
+- Thresholds: `CAST_FLOOR`, `CAST_FULL`, `COOL_FLOOR`, `COOL_FULL`, `GREY_MIN`,
+  `GREY_FULL` in `src/plan.js`.
 
 Tests: `test/switches.test.cjs` (the arithmetic of both sides; generated
 clips graded and measured both ways; `--cast` on the command line);
