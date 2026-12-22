@@ -1,4 +1,4 @@
-/* PonderDev kit 1.4.2, built from kit/src. Do not edit: run bin/kit-sync. */
+/* PonderDev kit 1.5.0, built from kit/src. Do not edit: run bin/kit-sync. */
 'use strict';
 /*
  * kit, main side: family hints. The window's "Try Just Zip" asks for
@@ -12,7 +12,8 @@
  */
 
 // The released tools a hint may point to (kit/src/parts/family.js holds the same list).
-const FAMILY = ['justzip', 'justfits', 'justjpeg', 'justcut'];
+const FAMILY = ['justzip', 'justfits', 'justjpeg', 'justcut', 'justcolor', 'justmp3', 'justoverlay', 'justsound',
+  'justicons', 'justpeek', 'justshots', 'justsort'];
 
 const pageOf = (id) => (FAMILY.includes(id) ? `https://ponderdev.com/${id}` : null);
 

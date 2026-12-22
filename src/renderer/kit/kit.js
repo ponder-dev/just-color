@@ -1,4 +1,4 @@
-/* PonderDev kit 1.4.2, built from kit/src. Do not edit: run bin/kit-sync. */
+/* PonderDev kit 1.5.0, built from kit/src. Do not edit: run bin/kit-sync. */
 'use strict';
 /* --- icons.js --- */
 /* kit icons: one set, drawn once, used by name in every Just tool (decided
@@ -248,8 +248,26 @@
     } catch (e) { return false; }
   };
 
+  // A language this computer has no font for. Only Linux can lack one (Mac and
+  // Windows carry Japanese fonts), and only Japanese needs its own: its
+  // characters are drawn and compared with a character no font has, which comes
+  // out as the same empty box when the font is missing.
+  const noFont = (code) => {
+    if (code !== 'ja' || !/Linux/i.test(navigator.userAgent) || /Android/i.test(navigator.userAgent)) return false;
+    try {
+      const c = document.createElement('canvas'); c.width = 40; c.height = 40;
+      const g = c.getContext('2d', { willReadFrequently: true });
+      const shot = (ch) => { g.clearRect(0, 0, 40, 40); g.font = '28px sans-serif'; g.fillStyle = '#000'; g.fillText(ch, 4, 30); return g.getImageData(0, 0, 40, 40).data.join(','); };
+      const box = shot('\u0378');
+      return shot('\u65e5') === box && shot('\u8a9e') === box;
+    } catch (e) { return false; }
+  };
+  Kit.noFont = noFont;
+
   const chosen = readChoice();
-  const lang = chosen !== 'auto' && W.CODES.includes(chosen) ? chosen : W.pick(navigator.languages || [navigator.language]);
+  let lang = chosen !== 'auto' && W.CODES.includes(chosen) ? chosen : W.pick(navigator.languages || [navigator.language]);
+  // A window of empty boxes helps nobody: without the font, English instead.
+  if (noFont(lang)) lang = 'en';
   const w = W.words(strings, lang);
 
   Kit.LANGUAGES = W.LANGUAGES;
@@ -294,6 +312,7 @@
   // Used by the footer: switch, or report a wrong translation.
   Kit.chooseLanguage = function chooseLanguage(code) {
     if (!W.CODES.includes(code)) return false;
+    if (noFont(code)) return false;
     // The language already shown: nothing to switch and nothing to keep, so
     // a window that follows the system's language keeps following it.
     if (code === w.lang) return true;
@@ -903,6 +922,13 @@
       b.setAttribute('aria-checked', String(it.value === value));
       if (it.icon) b.append(Kit.icon(it.icon));
       b.append(it.label);
+      if (it.disabled) {
+        // Shown and reachable by keys, with why it can't be picked, but it does nothing.
+        b.setAttribute('aria-disabled', 'true'); b.classList.add('k-menu-off');
+        if (it.note) { const n = document.createElement('span'); n.className = 'k-menu-note'; n.textContent = it.note; b.append(n); }
+        root.append(b);
+        continue;
+      }
       b.addEventListener('click', () => {
         for (const o of root.querySelectorAll('[role="menuitemradio"]')) o.setAttribute('aria-checked', String(o === b));
         close(true); if (onPick) onPick(it.value);
@@ -1323,7 +1349,11 @@
       lang.setAttribute('aria-haspopup', 'menu');
       const name = (offered.find(([c]) => c === Kit.lang) || offered[0])[1];
       lang.append(Kit.icon('language'), name);
-      const items = offered.map(([value, label]) => ({ value, label }));
+      // A language this computer has no font for stays in the list, so a person
+      // looking for it finds it, with what it needs; it cannot be chosen.
+      const items = offered.map(([value, label]) => (Kit.noFont && Kit.noFont(value)
+        ? { value, label, disabled: true, note: t('Needs a Japanese font installed on this computer') }
+        : { value, label }));
       if (Kit.machine && Kit.machine()) items.push({ label: t('Machine translated. Spot a mistake?'), onClick: () => Kit.reportMistake() });
       const menu = Kit.menu(items, { value: Kit.lang, onPick: (code) => Kit.chooseLanguage(code) });
       // While a run is going the language cannot change (the window reloads),
@@ -1444,7 +1474,9 @@
   const t = (s, v) => (Kit.t ? Kit.t(s, v) : String(s).replace(/\{(\w+)\}/g, (m, k) => (v && k in v ? String(v[k]) : m)));
 
   // The released tools a hint may point to, by id. A tool joins when it ships.
-  Kit.FAMILY = { justzip: 'Just Zip', justfits: 'Just Fits', justjpeg: 'Just JPEG', justcut: 'Just Cut' };
+  Kit.FAMILY = { justzip: 'Just Zip', justfits: 'Just Fits', justjpeg: 'Just JPEG', justcut: 'Just Cut',
+    justcolor: 'Just Color', justmp3: 'Just MP3', justoverlay: 'Just Overlay', justsound: 'Just Sound',
+    justicons: 'Just Icons', justpeek: 'Just Peek', justshots: 'Just Shots', justsort: 'Just Sort' };
 
   // What kind of thing a file is, from its name alone, the same in every tool.
   const KINDS = {
@@ -1483,4 +1515,4 @@
     };
   };
 })(window.Kit = window.Kit || {});
-window.Kit.VERSION = '1.4.2';
+window.Kit.VERSION = '1.5.0';

@@ -1,14 +1,17 @@
 {
-  "kit": "1.4.2",
-  "synced": "2026-12-20",
+  "kit": "1.5.0",
+  "synced": "2026-12-22",
   "files": {
-    "src/renderer/kit/kit.css": "e1bf8dc06df453fc98db945dff791913ccca0a620f175b707c53a7dec0acbf27",
-    "src/renderer/kit/kit.js": "4ab9594fc6ea9e92bc03a7774e4bcc43ef0e08ecb0dde0e728ee412f18ed89ed",
-    "src/kit/scan.cjs": "884c28ec6e19f7270593cbb171464f758be0a205283f10742cc7cce9bf9027ad",
-    "src/kit/window.cjs": "0f1f45f81382eac5a3b682e0e3b807edaf4e6a2cdafbb52594eb3a9ee5495b09",
-    "src/kit/lang.cjs": "c4e4f3eb821f39f90f43ec5b8e66f5373bc718d56bcc17112fa10a09816c3eb7",
-    "src/kit/desktop.cjs": "ca99b9b7df1fa763235f8185b00f449d55a2ceb320cd22b65def99085c30d853",
-    "src/kit/family.cjs": "6ac6aa4f7341272383cfba30ea9f40e007044d49bae9a51ecf3c0db44a57e774",
-    "src/kit/turn.cjs": "aa1714dc2918287cefa24f08340cee2255f4474ba09e28d0502444c46b962b0b"
+    "src/renderer/kit/kit.css": "39bb6c990d3a636e7970e18dc0d13f66a6398f8b7a669e773bdd5de2ba97ae41",
+    "src/renderer/kit/kit.js": "b8a9c1d354974d979eefe5d1b8f3c8be7acef1179674b9ed1fb6586d2a4dea89",
+    "src/kit/scan.cjs": "8d412e5328d5c30cd3c2f8a849d5ca6081984765e3233c4d6e1c08ddacc7b21d",
+    "src/kit/window.cjs": "78e79279072d9739f08f5e01127e0760e2073f72be1e92d145cb7b796b8233a1",
+    "src/kit/lang.cjs": "df5139999cc8bd43d7293a26dbb65444d8c741eb60ca76f18325ef495f02307b",
+    "src/kit/desktop.cjs": "af71759002f23eb6a596b857330337e9df5dc30dc1c2d5ee5168d9531f6131bc",
+    "src/kit/family.cjs": "43014ad5aa718321cd075c60600f7d9e4a2f54dcd35549716743f46cfc0083b1",
+    "src/kit/turn.cjs": "0fd651ce14046daeaf234a9624bc3c8af21654070d35527468150061c48ecef8",
+    "src/kit/binaries.cjs": "689e35fe1452fa6cc9e165a33ad9d075bbdf52bd615598eebf26c25ae399025e",
+    "scripts/kit/release.cjs": "83c8427fb5114e56a296ebef589c6848a1ad6cc7c6f4cec7231af12ca4e85247",
+    "scripts/kit/part.cjs": "ac9151a7d573cf56f843d016d08f33dc38847263fdd3cf9addd3a6ef0572ff92"
   }
 }
