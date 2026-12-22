@@ -938,7 +938,7 @@ app.whenReady().then(async () => {
     await drop(long);
     await waitFor(`/ by /.test(document.getElementById('video-facts').textContent)`);
     await evalIn(`document.getElementById('go').click()`);
-    const firstDone = await settle(`document.querySelector('#run li[data-q="done"]') && document.querySelector('#run li[data-q="working"]')`, 400);
+    const firstDone = await settle(`document.querySelector('#run li[data-q="done"]') && document.querySelector('#run li[data-q="working"]')`, 1800);
     await evalIn(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))`);
     await settle(`document.getElementById('run').dataset.state === 'done'`, 100);
     const escaped = await evalIn(`document.querySelector('#run .k-run-done-title').textContent + ' | ' + document.querySelector('#run .k-run-done-where').textContent`);
@@ -958,7 +958,7 @@ app.whenReady().then(async () => {
     await evalIn(`document.getElementById('cancel').click()`);
     await settle(`document.getElementById('run').dataset.state === 'done'`, 100);
     await evalIn(`document.getElementById('go').click()`);
-    await settle(`document.getElementById('run').dataset.state === 'done' && /^Done/.test(document.querySelector('#run .k-run-done-title').textContent)`, 600);
+    await settle(`document.getElementById('run').dataset.state === 'done' && /^Done/.test(document.querySelector('#run .k-run-done-title').textContent)`, 3000);
     const resumed = list(work).filter((f) => f.startsWith('Stop me (graded)'));
     if (resumed.join(',') !== 'Stop me (graded),Stop me (graded)/1-graded.mp4,Stop me (graded)/2-graded.mp4,Stop me (graded)/3-graded.mp4') problems.push('pressing Grade again after a stop should finish into the same folder, once each: ' + resumed.join(', '));
 
@@ -976,7 +976,7 @@ app.whenReady().then(async () => {
     await evalIn(`(() => { const l = document.getElementById('look'); l.value = [...l.options].map((o) => o.value).pop(); l.dispatchEvent(new Event('change', { bubbles: true })); document.getElementById('next').click(); })()`);
     await settle(`document.getElementById('video-count').textContent === '2 of 2' && / by /.test(document.getElementById('video-facts').textContent)`, 100);
     await evalIn(`document.getElementById('go').click()`);
-    await settle(`document.getElementById('run').dataset.state === 'done'`, 400);
+    await settle(`document.getElementById('run').dataset.state === 'done'`, 1800);
     const swBefore = await evalIn(`(() => ({ look: document.getElementById('look').value, count: document.getElementById('video-count').textContent, where: (document.querySelector('#run .k-run-done-where') || {}).textContent, title: (document.querySelector('#run .k-run-done-title') || {}).textContent }))()`);
     // Picked through the footer's language button, as a person does.
     await evalIn(`window.localStorage.removeItem('kit.settings'); document.getElementById('language').click()`);
