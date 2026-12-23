@@ -585,7 +585,8 @@ function registerHandlers({ argv = process.argv } = {}) {
     requireAllowed([video]);
     requireLut(lut);
     const bins = { ffprobe: binary('ffprobe'), ffmpeg: binary('ffmpeg') };
-    const measurements = await engine.probe(bins, video, { lut });
+    // The window's Fit reads the colour of the light; the export below does not.
+    const measurements = await engine.probe(bins, video, { lut, cast: true });
     // A .cube ffmpeg cannot use is refused here, when it is chosen, in the
     // same line the command line gives. Otherwise it went through silently and
     // failed only after Grade it and the Save window, in ffmpeg's own words.
@@ -700,7 +701,8 @@ function registerHandlers({ argv = process.argv } = {}) {
       // so say so, or the bar sits at 0 and looks stuck.
       if (win && !win.isDestroyed()) win.webContents.send('grade-progress', { stage: words.t('Measuring'), progress: 0 });
       const bins = { ffprobe: binary('ffprobe'), ffmpeg: binary('ffmpeg') };
-      const measurements = await engine.probe(bins, job.video, { lut: job.lut });
+      const measurements = await engine.probe(bins, job.video, { lut: job.lut, ctl });
+      if (ctl.cancelled) throw Object.assign(new Error(words.t('Cancelled')), { cancelled: true });
       // The same refusal as when the LUT was chosen: it may have gone bad since.
       await engine.checkLut(bins.ffmpeg, job.video, measurements, job.lut);
       if (ctl.cancelled) throw Object.assign(new Error(words.t('Cancelled')), { cancelled: true });
@@ -708,7 +710,7 @@ function registerHandlers({ argv = process.argv } = {}) {
         if (win && !win.isDestroyed()) win.webContents.send('grade-progress', p);
       });
       try { produced.add(fs.realpathSync(out)); if (folder) produced.add(fs.realpathSync(folder)); } catch (err) { /* moved already */ }
-      return { ok: true, path: out, folder, format: made.format, note: made.note || null };
+      return { ok: true, path: out, folder, format: made.format, note: made.note || null, soundReencoded: made.soundReencoded };
     } catch (err) {
       // Stopped or failed: a results folder made for this video and left empty
       // goes again, up to the results folder itself, so nothing empty is left.

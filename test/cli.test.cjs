@@ -593,3 +593,80 @@ test('the graded file has the original frames at their own times, and its sound 
   const sound = (file) => execFileSync(FFMPEG, ['-v', 'error', '-i', file, '-map', '0:a', '-c', 'copy', '-f', 'streamhash', '-'], { encoding: 'utf8' });
   assert.equal(sound(out), sound(source));
 });
+
+const framesAndLength = (file) => {
+  const d = JSON.parse(execFileSync(FFPROBE, ['-v', 'error', '-count_frames', '-select_streams', 'v',
+    '-show_entries', 'stream=nb_read_frames:format=duration', '-of', 'json', file], { encoding: 'utf8' }));
+  return { frames: Number(d.streams[0].nb_read_frames), duration: Number(d.format.duration) };
+};
+// One hash per sound track, over its packets as they are stored.
+// Only the hash lines: newer ffmpeg builds add header lines (time base,
+// software) that say nothing about the packets.
+const soundOf = (file) => execFileSync(FFMPEG, ['-v', 'error', '-i', file, '-map', '0:a', '-c', 'copy', '-f', 'streamhash', '-'], { encoding: 'utf8' })
+  .split('\n').filter((line) => line && !line.startsWith('#')).join('\n');
+const make = (name, ...args) => {
+  const out = path.join(dir, name);
+  execFileSync(FFMPEG, ['-v', 'error', '-y', ...args, out]);
+  return out;
+};
+const picture = ['-f', 'lavfi', '-i', 'testsrc2=s=160x90:r=25'];
+const tone = ['-f', 'lavfi', '-i', 'sine=r=48000'];
+const h264 = ['-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p'];
+const graded = (source, name) => {
+  const out = path.join(dir, name);
+  const r = spawnSync(process.execPath, [CLI, source, '--exposure', '10', '-o', out, '--json'], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  return { out, result: JSON.parse(r.stdout.split('\n')[0]) };
+};
+
+test('300 frames in, 300 frames out, as long as before, with the sound packets untouched', { skip: !REAL, timeout: 120000 }, () => {
+  const source = make('twelve.mp4', ...picture, ...tone, '-t', '12', ...h264, '-c:a', 'aac');
+  const { out, result } = graded(source, 'twelve-out.mp4');
+  assert.deepEqual(framesAndLength(source), { frames: 300, duration: 12 });
+  assert.deepEqual(framesAndLength(out), { frames: 300, duration: 12 });
+  assert.equal(soundOf(out), soundOf(source));
+  assert.equal(result.soundReencoded, false);
+  assert.equal(result.soundNote, null);
+});
+
+test('a variable frame rate keeps every frame and its length, a long still stretch at the end included', { skip: !REAL, timeout: 120000 }, () => {
+  // Frames 40 ms apart, then three seconds on one of them, as a screen recording has.
+  const uneven = ['-frames:v', '100', '-vf', "settb=1/1000,setpts='N*40+gte(N,98)*3000'",
+    '-fps_mode', 'passthrough', '-enc_time_base:v', '1/1000', ...h264, '-bf', '0', '-c:a', 'aac'];
+  for (const name of ['uneven.mp4', 'uneven.mkv']) {
+    const source = make(name, ...picture, ...tone.slice(0, 3), 'sine=r=48000:d=2', ...uneven);
+    const { out } = graded(source, `${name}-out.mp4`);
+    const before = framesAndLength(source);
+    const after = framesAndLength(out);
+    // ffmpeg builds differ by a frame on where the long stretch ends (99 on
+    // Linux's, 100 on the Mac's); what matters is that none is lost or added.
+    assert.ok(before.frames >= 99 && before.frames <= 100, `${name} was made with ${before.frames} frames`);
+    assert.equal(after.frames, before.frames, name);
+    // An MKV and an MP4 count the last frame's length differently, and ffmpeg
+    // builds differ on it (0.06 s on Linux's), so a different container is held
+    // to the margin the export itself uses to call a file short.
+    const margin = /\.mkv$/.test(name) ? 0.1 : 0.005;
+    assert.ok(Math.abs(after.duration - before.duration) < margin, `${name} lasts ${after.duration}, was ${before.duration}`);
+    assert.equal(soundOf(out), soundOf(source));
+  }
+});
+
+test('every sound track is kept, not only one', { skip: !REAL, timeout: 120000 }, () => {
+  const source = make('two-tracks.mp4', ...picture, ...tone, '-f', 'lavfi', '-i', 'sine=f=900:r=48000',
+    '-map', '0:v', '-map', '1:a', '-map', '2:a', '-t', '2', ...h264, '-c:a', 'aac');
+  const { out } = graded(source, 'two-tracks-out.mp4');
+  assert.equal(soundOf(source).split('\n').length, 2);
+  assert.equal(soundOf(out), soundOf(source));
+});
+
+test('sound the new file cannot hold is re-encoded, and the result says so', { skip: !REAL, timeout: 120000 }, () => {
+  for (const [codec, ext] of [['pcm_mulaw', 'mp4'], ['flac', 'mov'], ['adpcm_ima_wav', 'mov']]) {
+    const source = make(`${codec}.mkv`, ...picture, ...tone, '-t', '2', ...h264, '-c:a', codec);
+    const { out, result } = graded(source, `${codec}-out.${ext}`);
+    assert.equal(result.soundReencoded, true, codec);
+    assert.match(result.soundNote, /re-encoded as AAC/);
+    const kind = execFileSync(FFPROBE, ['-v', 'error', '-select_streams', 'a', '-show_entries', 'stream=codec_name', '-of', 'csv=p=0', out], { encoding: 'utf8' });
+    assert.equal(kind.trim(), 'aac');
+    assert.equal(framesAndLength(out).frames, 50);
+  }
+});

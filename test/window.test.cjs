@@ -58,7 +58,13 @@ main.registerHandlers();
 const binaries = require('../src/kit/binaries.cjs');
 const ROOT = path.join(__dirname, '..');
 const RENDERER = path.join(ROOT, 'src', 'renderer');
-const shot = process.argv[2];
+// The folder for screenshots, if one is given after this file's name; switches
+// such as --no-sandbox may come before it, so its place in argv is not fixed.
+const shot = (() => {
+  const at = process.argv.findIndex((a) => /(^|[\\/])window\.test\.cjs$/.test(a));
+  const next = at >= 0 ? process.argv[at + 1] : undefined;
+  return next && !next.startsWith('-') ? next : undefined;
+})();
 const problems = [];
 
 /* === THE ONE PER-TOOL PART ===============================================

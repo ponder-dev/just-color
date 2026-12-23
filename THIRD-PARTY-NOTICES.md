@@ -21,9 +21,11 @@ usually carries somebody else's file without saying so.
 
 FFmpeg does all of the actual work. The conversion LUT, every part of the
 grade, the film look and the encode are one ffmpeg invocation. `ffprobe`, from
-the same project, reads the duration, resolution and frame rate; the picture
-measurements behind the automatic grade come from ffmpeg's own `signalstats`
-filter, because that is a filter graph measurement and ffprobe cannot run one.
+the same project, reads the duration, resolution and frame rate; the levels and
+exposure measurements behind the automatic grade come from ffmpeg's own
+`signalstats` filter, because that is a filter graph measurement and ffprobe
+cannot run one. The colour of the light is estimated from small frames that
+ffmpeg decodes.
 
 - Project: <https://ffmpeg.org>, source at <https://github.com/FFmpeg/FFmpeg>
 - FFmpeg's own core is **LGPL v2.1 or later**, with some files under MIT, X11

@@ -288,7 +288,7 @@ test('the engine pulls in nothing but node itself and the plan', () => {
   // or there is no command line tool and no way to test any of this.
   const { text } = ALL_SOURCES.find((s) => s.name === 'engine.cjs');
   const required = [...text.matchAll(/\brequire\s*\(\s*['"]([^'"]+)['"]/g)].map((m) => m[1]);
-  assert.deepEqual(required.sort(), ['./plan.js', 'node:child_process', 'node:fs', 'node:path']);
+  assert.deepEqual(required.sort(), ['./cast.js', './plan.js', 'node:child_process', 'node:fs', 'node:path']);
 
   // Named rather than left to the list above, because Electron can also be
   // reached through a preload or a global, and the word appearing in a comment

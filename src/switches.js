@@ -19,12 +19,14 @@
 const justColorSwitches = {
   /*
    * How strongly the automatic grade corrects a colour cast.
-   *   'fully'   a clear cast is neutralised, and a mild deliberate warmth is
-   *             left alone (plan.CAST_FLOOR and plan.CAST_FULL say where).
-   *   'gently'  the grade as it was before this switch: a cast is only moved a
-   *             quarter of the way it needs to go.
+   *   'gently'  about half of the estimate of the light: the default (decided
+   *             2026-12-23), because a picture of one material, such as dry
+   *             grass or a sunset, is moved far less when the estimate is
+   *             wrong about it.
+   *   'fully'   the whole estimate, which is already held back when the
+   *             estimators disagree (cast.js).
    */
-  castStrength: 'fully',
+  castStrength: 'gently',
 
   /*
    * How big the film grain look may write.

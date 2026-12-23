@@ -39,6 +39,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const plan = require('./plan.js');
+const cast = require('./cast.js');
 
 // What this file says to a person goes through plan's words (plan.useWords):
 // English for the command line, the window's language once main hands its
@@ -88,6 +89,14 @@ const AUDIO_MODES = ['copy', 'aac', 'none'];
  */
 const TIMING = ['-fps_mode', 'passthrough', '-enc_time_base:v', 'demux'];
 const OLD_TIMING = ['-vsync', '0'];
+
+/*
+ * A video whose frames are not evenly spaced (a phone, a screen recording) is
+ * encoded without B-frames. With them an MP4 adds up its length from the order
+ * the frames are stored in, and a long still stretch near the end fell out of
+ * it: the file said it was shorter than the original.
+ */
+const NO_REORDER = ['-bf', '0'];
 
 function timingRefused(err) {
   const text = String((err && (err.stderr || err.message)) || '');
@@ -346,12 +355,29 @@ function buildRender(job = {}, measurements = {}, opts = {}) {
   const limit = plan.sizeLimit(job.look, measurements, { fullGrain: o.fullGrain, lossless: o.lossless });
   if (limit) quality.push('-maxrate', `${limit.kbps}k`, '-bufsize', `${limit.bufferKbps}k`);
 
+  /*
+   * With one sound track or none, ffmpeg's own choice of streams is right. With
+   * more it keeps only one of them, so each is named: the picture that was
+   * measured, every sound track, and for an MKV the text subtitles it would
+   * have taken by itself.
+   */
+  const tracks = measurements.audioTracks || [];
+  const maps = [];
+  if (tracks.length > 1 && o.audio !== 'none') {
+    maps.push('-map', '0:V:0');
+    for (const index of tracks) maps.push('-map', `0:${index}`);
+    const written = String(o.out || (job.output && job.output.format) || '');
+    if (measurements.textSubtitle != null && /mkv$/i.test(written)) maps.push('-map', `0:${measurements.textSubtitle}`);
+  }
+
   const args = [
     '-hide_banner', '-nostats', '-progress', 'pipe:1', '-y',
     '-i', videoPath,
+    ...maps,
     '-vf', filter,
     ...(o.oldTiming ? OLD_TIMING : TIMING),
     '-c:v', 'libx264', '-preset', o.preset, ...quality, '-pix_fmt', 'yuv420p',
+    ...(measurements.variableRate || o.noReorder ? NO_REORDER : []),
     ...audioArgs,
     '-movflags', '+faststart',
   ];
@@ -425,16 +451,21 @@ function readLut(file) {
 
 // ---------- reading the video ----------
 
-function runCapture(bin, args, { timeout = 0 } = {}) {
+// With a cancel handle, a cancel kills the read under way, and a read asked
+// for after the cancel never starts; either comes back as a failed read.
+function runCapture(bin, args, { timeout = 0, ctl = null } = {}) {
   return new Promise((resolve) => {
+    if (ctl && ctl.cancelled) return resolve({ code: -1, out: '', err: '' });
     const child = spawn(bin, args, { windowsHide: true });
+    if (ctl) ctl.child = child;
     const timer = timeout ? setTimeout(() => child.kill(), timeout) : null;
     let out = '';
     let err = '';
     if (child.stdout) child.stdout.on('data', (c) => { out += c; });
     if (child.stderr) child.stderr.on('data', (c) => { err += c; });
-    child.on('error', () => { clearTimeout(timer); resolve({ code: -1, out: '', err: '' }); });
-    child.on('close', (code) => { clearTimeout(timer); resolve({ code, out, err }); });
+    const free = () => { clearTimeout(timer); if (ctl && ctl.child === child) ctl.child = null; };
+    child.on('error', () => { free(); resolve({ code: -1, out: '', err: '' }); });
+    child.on('close', (code) => { free(); resolve({ code, out, err }); });
   });
 }
 
@@ -533,14 +564,18 @@ function unreadableSentence(file, ffprobeText) {
  * lut3d stage the export runs is put in front of signalstats here, and what
  * comes back describes the picture a person will actually be looking at.
  */
-async function probeStats(ffmpeg, file, at = 5, lut = null) {
-  const graph = lut
-    ? `lut3d=file=${escapeFilterValue(lut)},signalstats,metadata=print`
-    : 'signalstats,metadata=print';
+async function probeStats(ffmpeg, file, at = 5, lut = null, ctl = null) {
+  // signalstats counts in the file's own depth (0 to 1023 for 10 bit), and the
+  // levels are read as 8 bit codes, so the frames are brought to 8 bit first.
+  const graph = [
+    ...(lut ? [`lut3d=file=${escapeFilterValue(lut)}`] : []),
+    'format=pix_fmts=yuv420p|yuv422p|yuv444p|yuvj420p|yuvj422p|yuvj444p',
+    'signalstats', 'metadata=print',
+  ].join(',');
   const { err } = await runCapture(ffmpeg, [
     '-ss', String(at), '-i', file,
     '-vf', graph, '-frames:v', '4', '-f', 'null', '-',
-  ]);
+  ], { ctl });
 
   const grab = (key) => {
     const all = [...String(err).matchAll(new RegExp(`lavfi\\.signalstats\\.${key}=([0-9.]+)`, 'g'))]
@@ -562,6 +597,57 @@ async function probeStats(ffmpeg, file, at = 5, lut = null) {
 }
 
 /*
+ * One moment of the video as a small raw RGB picture, for reading the colour of
+ * the light. The LUT runs first, as in probeStats. Never throws: a moment past
+ * the end, or one ffmpeg cannot decode, is null.
+ */
+const CAST_WIDTH = 256;
+function probeFrame(ffmpeg, file, at = 5, lut = null, ctl = null) {
+  const graph = [...(lut ? [`lut3d=file=${escapeFilterValue(lut)}`] : []), `scale=${CAST_WIDTH}:-2`, 'format=rgb24'].join(',');
+  return new Promise((resolve) => {
+    if (ctl && ctl.cancelled) return resolve(null);
+    const child = spawn(ffmpeg, ['-v', 'error', '-ss', String(at), '-i', file,
+      '-vf', graph, '-frames:v', '1', '-f', 'rawvideo', '-'], { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
+    if (ctl) ctl.child = child;
+    const parts = [];
+    child.stdout.on('data', (b) => parts.push(b));
+    child.on('error', () => { if (ctl && ctl.child === child) ctl.child = null; resolve(null); });
+    child.on('close', () => {
+      if (ctl && ctl.child === child) ctl.child = null;
+      const rgb = Buffer.concat(parts);
+      const height = rgb.length / (CAST_WIDTH * 3);
+      resolve(height >= 1 && Number.isInteger(height) ? { width: CAST_WIDTH, height, rgb } : null);
+    });
+  });
+}
+
+/* A frame as the export's levels stage will leave it. */
+function stretchFrame(frame, levels) {
+  if (!levels) return frame;
+  const table = Uint8Array.from({ length: 256 }, (_, v) =>
+    Math.round(255 * Math.min(1, Math.max(0, (v / 255 - levels.lo) / (levels.hi - levels.lo)))));
+  // The picture as recorded stays with it: how many colours it has is read there.
+  return { ...frame, rgb: frame.rgb.map((v) => table[v]), recorded: frame.rgb };
+}
+
+/*
+ * The colour cast of the clip, one estimate from every sampled frame, with the
+ * slider positions for both strengths. They are worked out here because the
+ * window cannot load cast.js. Gently is half the correction, taken as half of
+ * each gain's logarithm.
+ */
+function measureCast(frames) {
+  if (!frames.length) return null;
+  const found = cast.estimateCast(frames);
+  // Whole slider positions, as a hand could set them.
+  const sliders = (gains) => {
+    const { temperature, tint } = cast.toSliders(gains);
+    return { temperature: Math.round(temperature) || 0, tint: Math.round(tint) || 0 };
+  };
+  return { ...found, sliders: { fully: sliders(found.gains), gently: sliders(found.gains.map(Math.sqrt)) } };
+}
+
+/*
  * Measure the video once.
  *
  * `bins` is the ffprobe path, or { ffprobe, ffmpeg } when the caller can also
@@ -573,14 +659,21 @@ async function probeStats(ffmpeg, file, at = 5, lut = null) {
  * straight to probeStats so the measurement describes the converted picture
  * rather than the log one. See there for why that is the difference between an
  * automatic grade that helps and one that fights the LUT.
+ *
+ * `opts.cast` asks for the colour of the light as well. Only a fit reads it,
+ * and it costs eight more seeks into the file, so it is off unless asked for.
  */
 async function probe(bins, file, opts = {}) {
   const ffprobe = typeof bins === 'string' ? bins : bins.ffprobe;
   const ffmpeg = typeof bins === 'string' ? null : bins.ffmpeg;
 
+  // A cancel handle (opts.ctl) stops the measuring at once: the read under way
+  // is killed and the rest are skipped, and the caller sees the cancel.
+  const ctl = opts.ctl || null;
   const { code, out, err } = await runCapture(ffprobe, [
     '-v', 'error', '-print_format', 'json', '-show_format', '-show_streams', file,
-  ]);
+  ], { ctl });
+  if (ctl && ctl.cancelled) throw cancelledError();
   if (code !== 0) throw new Error(unreadableSentence(file, err));
 
   const info = JSON.parse(out);
@@ -619,8 +712,12 @@ async function probe(bins, file, opts = {}) {
     throw new Error(say().t('{name} is a still picture, not a video. Just Color grades videos.', { name }));
   }
 
-  const [rateNum, rateDen] = String(video.r_frame_rate || '30/1').split('/').map(Number);
-  const fps = rateDen ? rateNum / rateDen : 30;
+  const rate = (text) => {
+    const [n, d] = String(text || '').split('/').map(Number);
+    return d ? n / d : 0;
+  };
+  const fps = video.r_frame_rate ? rate(video.r_frame_rate) : 30;
+  const average = rate(video.avg_frame_rate);
 
   // A phone holds the camera one way and records a note to turn the picture,
   // which ffmpeg obeys, so the file that comes out has the sides swapped. The
@@ -639,11 +736,18 @@ async function probe(bins, file, opts = {}) {
     duration: Number(info.format && info.format.duration) || 0,
     fps: Number.isFinite(fps) && fps > 0 ? fps : 30,
     hasAudio: Boolean(audio),
+    // The sound tracks ffmpeg knows the kind of. A phone's extra spatial track
+    // is one it cannot read, and asking for it would fail the whole export.
+    audioTracks: streams.filter((s) => s.codec_type === 'audio' && s.codec_name && !/^(unknown|none|apac)$/.test(s.codec_name)).map((s) => s.index),
+    textSubtitle: (streams.find((s) => s.codec_type === 'subtitle' && /^(subrip|ass|ssa|mov_text|webvtt|text)$/.test(s.codec_name)) || {}).index ?? null,
+    // The header's two frame rates disagree when the frames are not evenly spaced.
+    variableRate: fps > 0 && average > 0 && Math.abs(fps - average) / fps > 0.0001,
     // Bits a second of the picture, or of the whole file when the picture does
     // not say; 0 when neither does. What the grain size ceiling is a multiple of.
     bitrate: Number(video.bit_rate) > 0 ? Number(video.bit_rate) : (Number(info.format && info.format.bit_rate) > 0 ? Number(info.format.bit_rate) : 0),
     frames: Number(video.nb_frames) > 0 ? Number(video.nb_frames) : 0,
     stats: null,
+    cast: null,
   };
   if (ffmpeg) {
     const lut = opts.lut || null;
@@ -661,8 +765,27 @@ async function probe(bins, file, opts = {}) {
       ? (d < 2 ? [0.2, 0.5, 0.8] : [0.1, 0.3, 0.5, 0.7, 0.9]).map((f) => d * f)
       : [0, 1, 2, 4, 8];
     const moments = [];
-    for (const at of spots) moments.push(await probeStats(ffmpeg, file, at, lut));
+    for (const at of spots) {
+      if (ctl && ctl.cancelled) throw cancelledError();
+      moments.push(await probeStats(ffmpeg, file, at, lut, ctl));
+    }
+    if (ctl && ctl.cancelled) throw cancelledError();
     measurements.stats = plan.combineMoments(moments, { knownLength });
+    // The colour is read at more moments than the levels are, and only when
+    // there is a fit to use it: a picture too flat to fit keeps its colour.
+    const stats = measurements.stats;
+    if (opts.cast && stats && stats.ylow != null && !plan.measuredFlat(stats)) {
+      const castSpots = knownLength && d >= 2 ? Array.from({ length: 8 }, (_, i) => d * (i + 0.5) / 8) : spots;
+      const levels = plan.fitLevels(stats);
+      const frames = [];
+      for (const at of castSpots) {
+        if (ctl && ctl.cancelled) throw cancelledError();
+        const frame = await probeFrame(ffmpeg, file, at, lut, ctl);
+        if (frame) frames.push(stretchFrame(frame, levels));
+      }
+      if (ctl && ctl.cancelled) throw cancelledError();
+      measurements.cast = measureCast(frames);
+    }
   }
   return measurements;
 }
@@ -731,13 +854,16 @@ function run(bin, args, { onProgress, durationSec, ctl } = {}) {
 /*
  * Did ffmpeg say the container would not hold the sound it was told to copy?
  * Its words for that are "codec not currently supported in container", "Could
- * not find tag for codec" and "Tag ... incompatible with output codec id". A
+ * not find tag for codec", "Tag ... incompatible with output codec id", for
+ * FLAC or Opus into MOV "only supported in MP4", for TrueHD "support is
+ * experimental", for a Blu-ray track "No wav codec tag found" and for ADPCM
+ * into MOV "input packet contains no samples". A
  * full disk, a filter it cannot build or a LUT it cannot read say other things
  * and are not cured by encoding the sound again.
  */
 function soundRefused(err) {
   const text = String((err && (err.stderr || err.message)) || '');
-  return /not currently supported in container|Could not find tag for codec|incompatible with output codec/i.test(text);
+  return /not currently supported in container|Could not find tag for codec|incompatible with output codec|only supported in MP4|in MP4 support is experimental|No wav codec tag found|input packet contains no samples/i.test(text);
 }
 
 // ffprobe sits beside ffmpeg, under the same kind of name.
@@ -791,6 +917,15 @@ async function checkWritten(ffprobe, file, measurements, job, opts) {
   if (expected > 0 && got < expected - Math.max(1, expected * 0.05)) {
     throw new Error(say().t('The graded video is {got} seconds long and the original is {want}, so it was not kept. The original may be cut short, as if only partly copied or downloaded.', { got: got.toFixed(1), want: expected.toFixed(1) }));
   }
+}
+
+/* Did the file come out shorter than the original by more than a frame or two? */
+async function cameOutShort(ffprobe, file, measurements) {
+  const expected = Number(measurements.duration) || 0;
+  if (!ffprobe || !(expected > 0)) return false;
+  const { code, out } = await runCapture(ffprobe, ['-v', 'error', '-show_entries', 'format=duration', '-of', 'default=nw=1:nk=1', file]);
+  const got = code === 0 ? parseFloat(out) : NaN;
+  return Number.isFinite(got) && expected - got > Math.max(0.1, 2 / (Number(measurements.fps) || 30));
 }
 
 /**
@@ -851,11 +986,14 @@ async function render(ffmpegPath, job = {}, measurements = {}, opts = {}, onProg
   let soundReencoded = false;
   let lengthNote = null;
 
+  const ffprobe = opts.ffprobe || siblingProbe(ffmpegPath);
+
   try {
     let oldTiming = false;
+    let noReorder = false;
     const attempt = async (audio) => {
       const once = () => {
-        const { args, durationSec } = buildRender(job, measurements, { ...opts, audio, oldTiming });
+        const { args, durationSec } = buildRender(job, measurements, { ...opts, audio, oldTiming, noReorder });
         return run(ffmpegPath, [...args, tmp], {
           durationSec,
           ctl,
@@ -886,10 +1024,17 @@ async function render(ffmpegPath, job = {}, measurements = {}, opts = {}, onProg
       await attempt('aac');
       soundReencoded = true;
     }
+    // Not every uneven video says so in its header (an MKV often does not), so
+    // one that came out short is encoded once more without B-frames.
+    if (!ctl.cancelled && !measurements.variableRate && await cameOutShort(ffprobe, tmp, measurements)) {
+      noReorder = true;
+      try { fs.unlinkSync(tmp); } catch (e) { /* nothing there to remove */ }
+      await attempt(soundReencoded ? 'aac' : wanted);
+    }
     // ffmpeg may have finished between the stop and its being heard: a stop
     // said before the file was saved is honoured, however late it lands.
     if (ctl.cancelled) throw cancelledError();
-    lengthNote = await checkWritten(opts.ffprobe || siblingProbe(ffmpegPath), tmp, measurements, job, opts);
+    lengthNote = await checkWritten(ffprobe, tmp, measurements, job, opts);
     if (ctl.cancelled) throw cancelledError();
   } catch (err) {
     // A failed or cancelled encode leaves a part file worth nothing, and it is
@@ -930,6 +1075,7 @@ async function render(ffmpegPath, job = {}, measurements = {}, opts = {}, onProg
 }
 
 module.exports = {
+  stretchFrame,
   DEFAULTS,
   AUDIO_MODES,
   escapeFilterValue,

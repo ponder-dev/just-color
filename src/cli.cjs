@@ -86,8 +86,8 @@ const OPTIONS = [
   })),
   { group: 'Grading', flags: ['--auto'], name: 'auto', type: 'boolean',
     help: 'measure the footage and put the sliders where they would have to be for it. Anything given by hand as well wins, so --auto --saturation 0 is a fitted grade with the color left alone. With a LUT the measurement is taken through the LUT, so it is aimed at the picture you will actually see.' },
-  { group: 'Grading', flags: ['--cast'], name: 'cast', metavar: 'fully|gently', type: 'string', default: switches.castStrength, values: plan.CAST_STRENGTHS,
-    help: 'with --auto, how strongly a colour cast is corrected. fully neutralises a clear cast and leaves a mild warmth (a golden hour, a lamp lit room) alone; gently is how --auto used to work, which moves a cast about a quarter of the way it needs to go.' },
+  { group: 'Grading', flags: ['--cast'], name: 'cast', metavar: 'gently|fully', type: 'string', default: switches.castStrength, values: plan.CAST_STRENGTHS,
+    help: 'with --auto, how strongly a colour cast is corrected. The light is estimated from the whole picture with three published methods, less is corrected when they disagree, and a balanced picture is left alone. gently, the default, applies about half of that; fully all of it, though a very strong cast is corrected only as far as the sliders reach.' },
   { group: 'Looks', flags: ['--look'], name: 'look', metavar: 'name', type: 'string', default: plan.DEFAULT_LOOK, values: LOOKS,
     help: `laid over the finished grade. One of: ${LOOKS.join(', ')}` },
   { group: 'Output', flags: ['--format'], name: 'format', metavar: 'name', type: 'string', default: null, values: FORMATS,
@@ -268,7 +268,7 @@ function parseArgs(argv) {
  * plan.js's own and is tested there; the command line offers only this one.
  */
 function buildJob(parsed, measurements) {
-  const base = parsed.auto ? plan.autoGrade((measurements || {}).stats, { strength: parsed.cast }) : { ...plan.DEFAULT_GRADE };
+  const base = parsed.auto ? plan.autoGrade((measurements || {}).stats, { strength: parsed.cast, cast: (measurements || {}).cast }) : { ...plan.DEFAULT_GRADE };
   return {
     video: parsed.video,
     lut: parsed.lut,
@@ -373,7 +373,7 @@ function describeGrade(job, measurements) {
   return lines;
 }
 
-function dryRun(job, measurements, out, ffmpeg, render) {
+function dryRun(job, measurements, out, ffmpeg, render, byHand = {}) {
   const { lossless } = render;
   // buildRender stops short of the destination on purpose, because it is pure
   // and the real render writes to a temp file beside the destination first.
@@ -389,6 +389,14 @@ function dryRun(job, measurements, out, ffmpeg, render) {
   const st = measurements.stats;
   if (st && st.ylow != null) {
     lines.push(`  measured: luma ${Math.round(st.ylow)} to ${Math.round(st.yhigh)}, average ${Math.round(st.yavg)}, chroma ${Math.round(st.uavg)} and ${Math.round(st.vavg)}, saturation ${Math.round(st.satavg)}`);
+  }
+
+  const light = measurements.cast;
+  if (light) {
+    // Only measured for --auto, and a slider set by hand keeps its own value.
+    const hand = ['temperature', 'tint'].find((name) => name in byHand);
+    const used = hand ? `, applied to ${hand === 'tint' ? 'temperature' : 'tint'} only (${hand} was set by hand)` : '';
+    lines.push(`  light: ${light.cct ? `about ${Math.round(light.cct)} K, ` : ''}colour correction weighted ${Math.round(light.w * 100)}%${used}`);
   }
 
   lines.push('', 'Sliders');
@@ -550,6 +558,7 @@ function describe() {
       fields: {
         input: 'path', output: 'path', bytes: 'integer', format: 'string', look: 'string', lut: 'path|null',
         lossless: 'boolean', fullGrain: 'boolean', maxBytes: 'integer|null', grade: 'object', width: 'integer', height: 'integer', duration: 'number',
+        soundReencoded: 'boolean', soundNote: 'string|null',
         dryRun: 'boolean', job: 'object', measurements: 'object', coefficients: 'object',
         lookCoefficients: 'object', maxBitrateKbps: 'integer|null', filter: 'string', command: 'array', problems: 'array',
       },
@@ -685,6 +694,8 @@ async function main(argv) {
   return gradeMany(parsed, found, bins);
 }
 
+const SOUND_REENCODED = 'the container could not hold the original sound, so it was re-encoded as AAC.';
+
 /*
  * One video, start to finish: measured, graded, written. It throws what went
  * wrong (a usage error, an unreadable video, a failed encode) and returns the
@@ -703,7 +714,9 @@ async function gradeOne(parsed, { ffmpeg, ffprobe, note }) {
    */
   let measurements;
   try {
-    measurements = await engine.probe({ ffprobe, ffmpeg }, parsed.video, { lut: parsed.lut });
+    // The colour of the light is read only when --auto will put it on a slider.
+    const cast = parsed.auto && !('temperature' in parsed.grade && 'tint' in parsed.grade);
+    measurements = await engine.probe({ ffprobe, ffmpeg }, parsed.video, { lut: parsed.lut, cast });
   } catch (err) {
     throw Object.assign(err, { code: 'not-a-video', input: parsed.video });
   }
@@ -782,7 +795,7 @@ async function gradeOne(parsed, { ffmpeg, ffprobe, note }) {
     if (report.on) {
       report.result({ ok: true, dryRun: true, ...common, ...planFields(job, measurements, out, ffmpeg, render) });
     } else {
-      process.stdout.write(dryRun(job, measurements, out, ffmpeg, render));
+      process.stdout.write(dryRun(job, measurements, out, ffmpeg, render, parsed.grade));
     }
     return 0;
   }
@@ -800,10 +813,12 @@ async function gradeOne(parsed, { ffmpeg, ffprobe, note }) {
     if (line !== shown) { process.stderr.write(line); shown = line; }
   };
 
+  let soundReencoded = false;
   rendering = true;
   try {
     const done = await engine.render(ffmpeg, job, measurements, { out, ctl, ...render, ffprobe }, onProgress);
-    if (done && done.soundReencoded) note('the container could not hold the original sound, so it was re-encoded as AAC.');
+    soundReencoded = Boolean(done && done.soundReencoded);
+    if (soundReencoded) note(SOUND_REENCODED);
   } catch (err) {
     if (shown) process.stderr.write('\r\x1b[K');
     if (err && err.cancelled) {
@@ -817,7 +832,9 @@ async function gradeOne(parsed, { ffmpeg, ffprobe, note }) {
   }
   if (shown) process.stderr.write('\r\x1b[K');
 
-  report.result({ ok: true, ...common, bytes: fs.statSync(out).size });
+  // --quiet and --json drop or bypass the note, so the result says it too.
+  const soundNote = soundReencoded ? `${SOUND_REENCODED[0].toUpperCase()}${SOUND_REENCODED.slice(1)}` : null;
+  report.result({ ok: true, ...common, bytes: fs.statSync(out).size, soundReencoded, soundNote });
   if (!parsed.quiet) process.stderr.write(`Wrote ${out}\n`);
   // The path on stdout, so this can be piped into whatever comes next. Under
   // --json the result line carries it instead, and stdout is JSON only.

@@ -706,108 +706,26 @@ function autoCorrection(stats) {
 }
 
 /*
- * Colour cast: how strongly the automatic grade corrects it.
- *
- * The measurement is the average chroma of the picture, U and V with 128
- * neutral. Grey world: a picture of everything has no colour on average, so
- * whatever average colour there is, is the light.
- *
- * GENTLY is the grade as it was. The temperature slider is worked out from
- * the deviations as measured on the original footage. The levels stretch then
- * multiplies the cast by the same factor it multiplies contrast by, so the
- * correction arrives about a quarter of the size it needed to be on flat
- * footage and well short on any footage.
- *
- * FULLY works the deviations against the stretch, the way autoCorrection does
- * (the same k, the same channel gains), and neutralises the estimated grey.
- * The one thing it will not do is correct everything: a gentle warmth is very
- * often the point of the shot (golden hour, a lamp lit room, a sunset), and a
- * button that irons it out reads as a bug. So the size of the cast, measured
- * as it was recorded, decides how much of the correction is made:
- *
- *   under CAST_FLOOR   nothing: the cast is taken to be deliberate
- *   CAST_FLOOR to CAST_FULL   a rising share, so there is no cliff where one
- *                      more code of cast suddenly means the whole correction
- *   CAST_FULL and over   all of it
- *
- * Both are red to blue ratios of the average colour, on the footage as
- * recorded. How they were chosen is in SWITCHES.md and in the test that
- * measures generated clips: a gentle golden hour reads about 1.19 and a strong
- * orange or blue over 1.6, so the floor sits at 1.2 and the full correction
- * at 1.4.
+ * Colour cast: how strongly the automatic grade corrects it. The light is read
+ * from the frames themselves (cast.js, by way of engine.probe), which hands over
+ * the temperature and tint for each strength: 'fully' is the whole estimate,
+ * 'gently' half of it.
  */
 const CAST_STRENGTHS = ['fully', 'gently'];
-// The red to blue ratio of the picture's average colour, as recorded, at which
-// a cast stops being taken as deliberate (under this, nothing is corrected) and
-// at which all of it is corrected. A ratio rather than chroma codes, so a dark
-// frame and a bright one with the same cast read the same.
-const CAST_FLOOR = 1.2;
-const CAST_FULL = 1.4;
-// The whole travel of the slider and no more. A cast that needs more than that
-// (a red to blue ratio past about 1.5 once stretched) is left as far corrected
-// as the slider can go, and the person has tint and saturation for the rest.
-const CAST_MAX_SLIDER = SLIDER_MAX;
-
-function gentleCastTemperature(st) {
-  // A cast shows up as V above neutral for warm, U below neutral for short of
-  // blue, and the temperature slider moves against both at once.
-  const vDev = num(st.vavg, 128) - 128;
-  const uDev = num(st.uavg, 128) - 128;
-  return Math.round(clamp((-vDev + uDev) * 1.1, -45, 45));
-}
 
 /*
- * The picture's average colour as red, green and blue, 0 to 1, from the
- * measured average luma and chroma. Averages go through the colour matrix
- * unchanged (it is linear), so this is exactly the average of the picture's
- * own red, green and blue. Video range, BT.709, which is what footage that
- * says what it is, and nearly all of it is HD, is read with. Negative or
- * zero averages are held a hair above zero so a ratio is always a number.
+ * The black and white points the automatic grade will stretch to, or null for
+ * none. The export stretches before it applies temperature and tint, and a
+ * stretch enlarges a colour cast, so the cast is read off frames stretched the
+ * same way (engine.probe).
+ *
+ * Levels only where the picture leaves room to stretch; footage that already
+ * spans the range gets no stage rather than a {0, 1} that does nothing.
  */
-function averageColour(st) {
-  const y = (num(st.yavg, 126) - VIDEO_BLACK) / (VIDEO_WHITE - VIDEO_BLACK);
-  const u = (num(st.uavg, 128) - 128) / 224;
-  const v = (num(st.vavg, 128) - 128) / 224;
-  const floor = (n) => Math.max(0.005, n);
-  return {
-    r: floor(y + 1.5748 * v),
-    g: floor(y - 0.1873 * u - 0.4681 * v),
-    b: floor(y + 1.8556 * u),
-  };
-}
-
-/**
- * How big the cast is as recorded: the red to blue ratio, turned so it is
- * always 1 or more (1 is neutral, 1.2 is a warm or a cool tinge, 1.7 is a
- * colour you would notice from across the room).
- */
-function castSize(st) {
-  const { r, b } = averageColour(st);
-  return Math.max(r / b, b / r);
-}
-
-/** The share of the correction to make for a cast this size, 0 to 1. */
-function castShare(size) {
-  return clamp((size - CAST_FLOOR) / (CAST_FULL - CAST_FLOOR), 0, 1);
-}
-
-/*
- * The temperature slider that makes the average colour grey, or the share of
- * it castShare allows. Grey world with green held still: red and blue are
- * given the gains that bring them to green, measured after the stretch (the
- * levels stage takes the same black and white off every channel before the
- * mix runs), and the slider, which gives red as much as it takes from blue,
- * meets the two gains halfway.
- */
-function fullCastTemperature(st, range, stretched) {
-  const share = castShare(castSize(st));
-  if (share === 0) return 0;
-  const c = averageColour(st);
-  const after = (n) => (stretched ? Math.max(0.005, (n - range.lo) / Math.max(0.05, range.hi - range.lo)) : n);
-  const rGain = clamp(after(c.g) / after(c.r), 0.7, 1.4);
-  const bGain = clamp(after(c.g) / after(c.b), 0.7, 1.4);
-  const slider = ((rGain - bGain) / 2) * share / RESPONSE.temperature * SLIDER_MAX;
-  return Math.round(clamp(slider, -CAST_MAX_SLIDER, CAST_MAX_SLIDER));
+function fitLevels(st) {
+  if (!st || st.ylow == null || measuredFlat(st)) return null;
+  const { lo, hi } = usedRange(st);
+  return lo > 0.02 || hi < 0.95 ? { lo: round(lo, 4), hi: round(hi, 4) } : null;
 }
 
 /*
@@ -824,8 +742,7 @@ function fullCastTemperature(st, range, stretched) {
 function autoGrade(stats, options) {
   const st = stats || {};
   // How strongly a colour cast is corrected: 'fully' or 'gently' (CAST_STRENGTHS).
-  // Left out it is 'gently', the grade as it always was, so a caller that has
-  // not heard of the switch gets what it always got. The command line and the
+  // Left out it is 'gently', the more careful one. The command line and the
   // window pass the product's default from switches.js.
   const strength = options && options.strength === 'fully' ? 'fully' : 'gently';
   if (st.ylow == null) return { ...DEFAULT_GRADE };
@@ -843,10 +760,8 @@ function autoGrade(stats, options) {
   if (measuredFlat(st)) return { ...DEFAULT_GRADE };
 
   const g = { ...DEFAULT_GRADE };
-  // Levels only where the picture leaves room to stretch; footage that already
-  // spans the range gets no stage rather than a {0, 1} that does nothing.
-  const stretched = range.lo > 0.02 || range.hi < 0.95;
-  g.levels = stretched ? { lo: round(range.lo, 4), hi: round(range.hi, 4) } : null;
+  g.levels = fitLevels(st);
+  const stretched = g.levels !== null;
 
   // How bright the picture will be once the stretch has run, which is what the
   // exposure slider has to answer to rather than the brightness as measured.
@@ -858,9 +773,12 @@ function autoGrade(stats, options) {
   g.shadows = Math.round(clamp((ylow - 16) * -0.35, -20, 20));
   g.highlights = Math.round(clamp((235 - yhigh) * 0.08, -20, 25));
 
-  g.temperature = strength === 'fully'
-    ? fullCastTemperature(st, range, stretched)
-    : gentleCastTemperature(st);
+  // Nothing read off the frames (ffprobe alone): the colour is left as shot.
+  const colour = options && options.cast && options.cast.sliders && options.cast.sliders[strength];
+  if (colour) {
+    g.temperature = Math.round(clamp(num(colour.temperature, 0), SLIDER_MIN, SLIDER_MAX)) || 0;
+    g.tint = Math.round(clamp(num(colour.tint, 0), SLIDER_MIN, SLIDER_MAX)) || 0;
+  }
   g.saturation = Math.round(clamp(num(st.satavg, 20) < 12 ? 28 : 12, 0, 45));
   return g;
 }
@@ -1193,17 +1111,12 @@ const planApi = {
   gradeCoefficients,
   isIdentityGrade,
   autoCorrection,
-  autoGrade,
+  autoGrade, fitLevels,
   GRAIN_CAP,
   GRAIN_SIZES,
   grainCapKbps,
   sizeLimit,
   CAST_STRENGTHS,
-  CAST_FLOOR,
-  CAST_FULL,
-  CAST_MAX_SLIDER,
-  castSize,
-  castShare,
   measuredFlat,
   fitRefusal,
   saveFilters,

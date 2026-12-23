@@ -1,4 +1,4 @@
-/* PonderDev kit 1.5.0, built from kit/src. Do not edit: run bin/kit-sync. */
+/* PonderDev kit 1.5.2, built from kit/src. Do not edit: run bin/kit-sync. */
 'use strict';
 /*
  * Where a tool's helpers are: ffmpeg and ffprobe, and the tool's own data

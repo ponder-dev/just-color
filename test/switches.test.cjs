@@ -3,12 +3,12 @@
 /*
  * The open choices (SWITCHES.md), each side of each one.
  *
- *   cast strength   plan.autoGrade, the generated clips below, and --cast
+ *   cast strength   plan.autoGrade, a measured clip, and --cast
  *   grain size      engine.buildRender, a real encode, and --full-grain
  *   lossless        the constant is covered in test/switches-window.test.cjs,
  *                   which flips it in a real window
  *
- * The clips are generated here (a neutral picture through a channel mixer),
+ * The clips are generated here (neutral pictures through a channel mixer),
  * never footage. Needs ffmpeg for the parts that grade a picture; without one
  * those are skipped and the arithmetic still runs.
  */
@@ -23,6 +23,7 @@ const path = require('node:path');
 const plan = require('../src/plan.js');
 const engine = require('../src/engine.cjs');
 const switches = require('../src/switches.js');
+const cast = require('../src/cast.js');
 const binaries = require('../src/kit/binaries.cjs');
 
 const ROOT = path.join(__dirname, '..');
@@ -41,19 +42,10 @@ test.after(() => fs.rmSync(work, { recursive: true, force: true }));
 const bins = () => ({ ffmpeg: FFMPEG, ffprobe: FFPROBE });
 const jobFor = (file, grade, look = 'none') => ({ video: file, grade, look, output: { format: 'mp4', dir: null, path: null } });
 
-/*
- * A neutral picture with some range, tagged as BT.709, then pushed towards a
- * colour. The mixer gains are the cast: red to blue 1.0 to 0.84 is a golden
- * hour, 1.0 to 0.58 a strong orange, 0.6 to 1.0 a strong blue, and the flat
- * grey is a neutral picture squeezed into a narrow range.
- */
+// A neutral picture with some range, tagged as BT.709, and the same pushed to orange.
 const NEUTRAL = 'gradients=s=640x360:r=25:d=3:speed=0.02:nb_colors=5:c0=0x181818:c1=0xe8e8e8:c2=0x606060:c3=0xa0a0a0:c4=0x303030:seed=3,format=gray,format=gbrp';
 const CLIPS = {
   neutral: 'colorchannelmixer=1:0:0:0:0:1:0:0:0:0:1',
-  strongBlue: 'colorchannelmixer=rr=0.6:gg=0.85:bb=1.0',
-  strongOrange: 'colorchannelmixer=rr=1.0:gg=0.82:bb=0.58',
-  goldenHour: 'colorchannelmixer=rr=1.0:gg=0.95:bb=0.88',
-  flatGrey: 'colorchannelmixer=rr=0.45:gg=0.45:bb=0.45,eq=brightness=0.18',
 };
 const made = {};
 function clip(name) {
@@ -65,110 +57,129 @@ function clip(name) {
   return file;
 }
 
+/*
+ * Tiles of many colours, with black and white among them, as a furnished room
+ * has: the colour of its light can be read, which a grey ramp's cannot.
+ */
+function room(name, filters = 'null', pixFmt = 'yuv420p') {
+  if (made[name]) return made[name];
+  const width = 320;
+  const height = 180;
+  const rgb = Buffer.alloc(width * height * 3);
+  let seed = 7;
+  const next = () => {
+    seed = (seed * 48271) % 2147483647;
+    return seed / 2147483647;
+  };
+  for (let ty = 0; ty < height; ty += 12) {
+    for (let tx = 0; tx < width; tx += 16) {
+      const kind = next();
+      const level = 40 + 190 * next();
+      const colour = [0, 1, 2].map(() => level * (0.55 + 0.45 * next()));
+      const tile = kind < 0.04 ? [0, 0, 0] : kind < 0.08 ? [255, 255, 255] : colour;
+      for (let y = ty; y < Math.min(height, ty + 12); y += 1) {
+        for (let x = tx; x < Math.min(width, tx + 16); x += 1) rgb.set(tile.map(Math.round), (y * width + x) * 3);
+      }
+    }
+  }
+  const file = path.join(work, `${name}.mp4`);
+  const made1 = spawnSync(FFMPEG, ['-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', `${width}x${height}`, '-r', '1', '-i', '-',
+    '-vf', `loop=loop=74:size=1,setpts=N/25/TB,${filters},scale=out_color_matrix=bt709,format=${pixFmt}`, '-r', '25',
+    '-c:v', 'libx264', '-crf', '12', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', file], { input: rgb });
+  assert.equal(made1.status, 0, String(made1.stderr));
+  made[name] = file;
+  return file;
+}
+const ORANGE = 'colorchannelmixer=rr=1.0:gg=0.82:bb=0.58';
+const fit = async (file, options = {}) => (await engine.probe(bins(), file, { cast: true, ...options }));
+
 /* --- the defaults ------------------------------------------------------- */
 
 test('the defaults are the owner\'s: full correction, capped grain, the lossless control shown', () => {
-  assert.equal(switches.castStrength, 'fully');
+  assert.equal(switches.castStrength, 'gently');
   assert.equal(switches.grainSize, 'capped');
   assert.equal(switches.windowLossless, true);
   assert.ok(plan.CAST_STRENGTHS.includes(switches.castStrength));
   assert.ok(plan.GRAIN_SIZES.includes(switches.grainSize));
 });
 
-/* --- cast strength: the arithmetic -------------------------------------- */
+/* --- cast strength: the sliders follow the estimate ---------------------- */
 
-const stats = (y, u, v, extra = {}) => ({ ymin: 20, ylow: 40, yavg: y, yhigh: 200, ymax: 220, uavg: u, vavg: v, satavg: 30, ...extra });
+const STATS = { ymin: 20, ylow: 40, yavg: 110, yhigh: 200, ymax: 220, uavg: 108, vavg: 146, satavg: 30 };
+const CAST = { sliders: { fully: { temperature: -40, tint: 6 }, gently: { temperature: -21, tint: 3 } } };
 
-test('the share of the correction rises from nothing at the floor to all of it at the top', () => {
-  assert.equal(plan.castShare(1), 0);
-  assert.equal(plan.castShare(plan.CAST_FLOOR), 0);
-  assert.equal(plan.castShare(plan.CAST_FULL), 1);
-  assert.equal(plan.castShare(3), 1);
-  const mid = plan.castShare((plan.CAST_FLOOR + plan.CAST_FULL) / 2);
-  assert.ok(mid > 0.45 && mid < 0.55, `halfway reads ${mid}`);
-  assert.ok(plan.CAST_FLOOR < plan.CAST_FULL);
-});
-
-test('gently is the grade as it always was, and is what no option at all gives', () => {
-  const warm = stats(110, 118, 140);
-  assert.deepEqual(plan.autoGrade(warm), plan.autoGrade(warm, { strength: 'gently' }));
-  assert.deepEqual(plan.autoGrade(warm), plan.autoGrade(warm, { strength: 'nonsense' }));
-  assert.equal(plan.autoGrade(warm, { strength: 'gently' }).temperature, Math.round((-(140 - 128) + (118 - 128)) * 1.1));
-});
-
-test('fully corrects a clear cast further than gently, in the same direction, and never past the slider', () => {
-  const orange = stats(110, 108, 146);   // red well over blue
-  const blue = stats(110, 150, 112);
-  for (const [name, st, sign] of [['orange', orange, -1], ['blue', blue, 1]]) {
-    const full = plan.autoGrade(st, { strength: 'fully' }).temperature;
-    const gentle = plan.autoGrade(st, { strength: 'gently' }).temperature;
-    assert.equal(Math.sign(full), sign, `${name} is pulled the right way`);
-    assert.equal(Math.sign(gentle), sign);
-    assert.ok(Math.abs(full) > Math.abs(gentle), `${name}: ${full} against ${gentle}`);
-    assert.ok(Math.abs(full) <= plan.SLIDER_MAX);
+test('the automatic grade takes temperature and tint from the estimate, at the chosen strength', () => {
+  for (const strength of plan.CAST_STRENGTHS) {
+    const g = plan.autoGrade(STATS, { strength, cast: CAST });
+    assert.deepEqual({ temperature: g.temperature, tint: g.tint }, CAST.sliders[strength]);
   }
+  assert.deepEqual(plan.autoGrade(STATS, { cast: CAST }), plan.autoGrade(STATS, { strength: 'gently', cast: CAST }));
 });
 
-test('fully leaves a mild deliberate warmth alone, gently still moves it', () => {
-  const golden = stats(110, 123, 131);   // a red to blue ratio of about 1.15
-  assert.ok(plan.castSize(golden) < plan.CAST_FLOOR, `reads ${plan.castSize(golden)}`);
-  assert.equal(plan.autoGrade(golden, { strength: 'fully' }).temperature, 0);
-  assert.notEqual(plan.autoGrade(golden, { strength: 'gently' }).temperature, 0);
-});
-
-test('fully changes only the temperature slider, and the refusals stand', () => {
-  const orange = stats(110, 108, 146);
-  const a = plan.autoGrade(orange, { strength: 'fully' });
-  const b = plan.autoGrade(orange, { strength: 'gently' });
-  assert.deepEqual({ ...a, temperature: 0 }, { ...b, temperature: 0 });
+test('with no estimate the colour is left as shot, and the refusals stand', () => {
+  for (const cast of [null, undefined]) {
+    const g = plan.autoGrade(STATS, { strength: 'fully', cast });
+    assert.equal(g.temperature, 0);
+    assert.equal(g.tint, 0);
+  }
   const black = { ymin: 16, ylow: 17, yavg: 18, yhigh: 22, ymax: 30, uavg: 100, vavg: 160, satavg: 2 };
-  assert.deepEqual(plan.autoGrade(black, { strength: 'fully' }), plan.DEFAULT_GRADE);
-  assert.deepEqual(plan.autoGrade(null, { strength: 'fully' }), plan.DEFAULT_GRADE);
+  assert.deepEqual(plan.autoGrade(black, { strength: 'fully', cast: CAST }), plan.DEFAULT_GRADE);
+  assert.deepEqual(plan.autoGrade(null, { strength: 'fully', cast: CAST }), plan.DEFAULT_GRADE);
 });
 
-/* --- cast strength: generated clips, measured before and after ---------- */
-
-async function graded(name, strength) {
-  const file = clip(name);
-  const m = await engine.probe(bins(), file);
-  const g = plan.autoGrade(m.stats, { strength });
-  const out = path.join(work, `${name}-${strength}.mp4`);
-  await engine.render(FFMPEG, jobFor(file, g), m, { out });
-  const after = await engine.probe(bins(), out);
-  return { before: plan.castSize(m.stats), after: plan.castSize(after.stats), temperature: g.temperature };
-}
-
-test('a strong blue and a strong orange come out nearer neutral fully than gently', { skip: !REAL, timeout: 120000 }, async () => {
-  for (const name of ['strongBlue', 'strongOrange']) {
-    const full = await graded(name, 'fully');
-    const gentle = await graded(name, 'gently');
-    assert.ok(full.before > plan.CAST_FULL, `${name} is a clear cast (${full.before})`);
-    assert.ok(full.after < gentle.after - 0.2, `${name}: ${full.after} fully against ${gentle.after} gently`);
-    assert.ok(full.after < full.before - 0.2, `${name}: fully took it from ${full.before} to ${full.after}`);
-    // The gentle grade used to leave a cast bigger than it found it, once the stretch had run.
-    assert.ok(gentle.after >= gentle.before - 0.15, `${name}: gently ${gentle.before} to ${gentle.after}`);
+test('measuring a clip gives the estimate with both strengths, gently being half the correction', { skip: !REAL, timeout: 120000 }, async () => {
+  const file = room('orange', ORANGE);
+  const m = await fit(file);
+  assert.ok(m.cast.pixels > 0, 'no picture was read');
+  for (const [name, gains] of [['fully', m.cast.gains], ['gently', m.cast.gains.map(Math.sqrt)]]) {
+    const want = cast.toSliders(gains);
+    for (const k of ['temperature', 'tint']) assert.equal(m.cast.sliders[name][k], Math.round(want[k]) || 0, `${name} ${k}`);
   }
+  const { fully, gently } = m.cast.sliders;
+  assert.ok(fully.temperature < -25, `a strong orange reads ${fully.temperature}`);
+  assert.ok(gently.temperature < -8 && gently.temperature > fully.temperature + 8, `${gently.temperature} against ${fully.temperature}`);
+  assert.ok(Math.abs((await fit(room('plain'))).cast.sliders.fully.temperature) <= 6, 'the same room in white light');
+  const alone = await engine.probe(FFPROBE, file, { cast: true });
+  assert.equal(alone.cast, null, 'ffprobe alone reads no picture');
 });
 
-test('a gentle golden hour is left alone fully, and a flat grey frame is left grey', { skip: !REAL, timeout: 120000 }, async () => {
-  const golden = await graded('goldenHour', 'fully');
-  assert.ok(golden.before < plan.CAST_FLOOR - 0.03, `the golden hour clip reads ${golden.before}`);
-  assert.equal(golden.temperature, 0);
-  for (const strength of ['fully', 'gently']) {
-    const grey = await graded('flatGrey', strength);
-    // Gently has no floor, so it may nudge by a point on the measurement's own noise.
-    assert.ok(strength === 'fully' ? grey.temperature === 0 : Math.abs(grey.temperature) <= 2, `grey, ${strength}: ${grey.temperature}`);
-    assert.ok(grey.after < 1.1, `grey stays grey (${grey.after})`);
-  }
+test('the colour is read only when a fit will use it', { skip: !REAL, timeout: 60000 }, async () => {
+  const m = await engine.probe(bins(), room('orange', ORANGE));
+  assert.equal(m.cast, null);
+  assert.ok(m.stats.ylow != null, 'the levels are still measured');
 });
 
-test('the strong casts and the golden hour sit either side of the floor, with room', { skip: !REAL, timeout: 120000 }, async () => {
-  const read = async (n) => plan.castSize((await engine.probe(bins(), clip(n))).stats);
-  const golden = await read('goldenHour');
-  const orange = await read('strongOrange');
-  const blue = await read('strongBlue');
-  assert.ok(golden < plan.CAST_FLOOR - 0.03 && golden > 1.05, `golden ${golden}`);
-  assert.ok(orange > plan.CAST_FULL && blue > plan.CAST_FULL, `orange ${orange}, blue ${blue}`);
+test('the cast is read off the picture as the levels will leave it', { skip: !REAL, timeout: 120000 }, async () => {
+  // The same orange room with its blacks lifted and its whites dulled.
+  const lifted = await fit(room('lifted', `${ORANGE},lutrgb=r=val*0.5+64:g=val*0.5+64:b=val*0.5+64`));
+  const full = await fit(room('orange', ORANGE));
+  assert.ok(plan.fitLevels(lifted.stats), 'the fit stretches it');
+  const a = lifted.cast.sliders.fully.temperature;
+  const b = full.cast.sliders.fully.temperature;
+  assert.ok(Math.abs(a - b) <= 8, `lifted ${a}, not lifted ${b}`);
+});
+
+test('with a LUT the cast is the one in the picture the LUT makes', { skip: !REAL, timeout: 120000 }, async () => {
+  // A LUT that warms: red kept, green and blue taken down.
+  const cube = path.join(work, 'warm.cube');
+  const rows = ['LUT_3D_SIZE 2'];
+  for (const b of [0, 1]) for (const g of [0, 1]) for (const r of [0, 1]) rows.push(`${r} ${g * 0.82} ${b * 0.58}`);
+  fs.writeFileSync(cube, `${rows.join('\n')}\n`);
+  const file = room('plain');
+  const without = (await fit(file)).cast.sliders.fully.temperature;
+  const through = (await fit(file, { lut: cube })).cast.sliders.fully.temperature;
+  assert.ok(through < without - 25, `through the LUT ${through}, without ${without}`);
+});
+
+test('a 10 bit clip is measured and fitted as the 8 bit one is', { skip: !REAL, timeout: 120000 }, async () => {
+  const eight = await fit(room('orange', ORANGE));
+  const ten = await fit(room('orange10', ORANGE, 'yuv420p10le'));
+  assert.ok(ten.cast.pixels > 0);
+  assert.ok(Math.abs(ten.stats.ylow - eight.stats.ylow) <= 3, `black reads ${ten.stats.ylow} against ${eight.stats.ylow}`);
+  // 3 apart on the Mac and on Linux; the conversion to 8 bit dithers a little
+  // differently on other processors, so the limit scales with the reading.
+  const near = Math.max(4, Math.abs(eight.cast.sliders.fully.temperature) * 0.1);
+  assert.ok(Math.abs(ten.cast.sliders.fully.temperature - eight.cast.sliders.fully.temperature) <= near, `10 bit ${ten.cast.sliders.fully.temperature} (tint ${ten.cast.sliders.fully.tint}), 8 bit ${eight.cast.sliders.fully.temperature} (tint ${eight.cast.sliders.fully.tint})`);
 });
 
 /* --- cast strength on the command line ---------------------------------- */
@@ -181,12 +192,17 @@ const dry = (file, extra) => {
 };
 
 test('--cast picks the side, the default is the constant, and a wrong word is refused', { skip: !REAL, timeout: 120000 }, () => {
-  const file = clip('strongOrange');
+  const file = room('orange', ORANGE);
   const none = dry(file, []);
   const fully = dry(file, ['--cast', 'fully']);
   const gently = dry(file, ['--cast', 'gently']);
-  assert.equal(none.grade.temperature, fully.grade.temperature, 'no flag is the default, fully');
-  assert.ok(Math.abs(fully.grade.temperature) > Math.abs(gently.grade.temperature));
+  assert.deepEqual(none.grade, { fully, gently }[switches.castStrength].grade, `no flag is the default, ${switches.castStrength}`);
+  assert.deepEqual(none.grade, gently.grade, 'the default is gently (decided 2026-12-23)');
+  for (const [name, out] of [['fully', fully], ['gently', gently]]) {
+    assert.deepEqual({ temperature: out.grade.temperature, tint: out.grade.tint }, out.measurements.cast.sliders[name]);
+  }
+  assert.ok(fully.grade.temperature < gently.grade.temperature - 8);
+  assert.equal(JSON.parse(cli([file, '--dry-run', '--json']).stdout.split('\n')[0]).measurements.cast, null);
   const bad = cli([file, '--auto', '--dry-run', '--cast', 'loudly']);
   assert.equal(bad.status, 2);
   assert.match(bad.stderr, /--cast loudly: pick one of fully, gently/);
@@ -194,6 +210,16 @@ test('--cast picks the side, the default is the constant, and a wrong word is re
   const opt = described.options.find((o) => o.name === 'cast');
   assert.equal(opt.default, switches.castStrength);
   assert.deepEqual(opt.values, plan.CAST_STRENGTHS);
+});
+
+test('the dry run speaks of the light only as far as the sliders carry it', { skip: !REAL, timeout: 120000 }, () => {
+  const file = room('orange', ORANGE);
+  const light = (args) => (cli([file, '--dry-run', ...args]).stdout.match(/^ *light:.*$/m) || [''])[0];
+  assert.match(light(['--auto']), /colour correction weighted \d+%$/);
+  assert.equal(light([]), '');
+  assert.equal(light(['--temperature', '10']), '');
+  assert.equal(light(['--auto', '--temperature', '10', '--tint', '0']), '');
+  assert.match(light(['--auto', '--temperature', '10']), /applied to tint only \(temperature was set by hand\)$/);
 });
 
 /* --- grain size: the arithmetic ----------------------------------------- */

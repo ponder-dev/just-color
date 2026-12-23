@@ -816,7 +816,7 @@ async function fit() {
     $('auto-note').textContent = plan.fitNote(stats);
     return;
   }
-  state.grade = plan.autoGrade(stats, { strength: settings.get('cast') });
+  state.grade = plan.autoGrade(stats, { strength: settings.get('cast'), cast: state.measurements.cast });
   state.touched = false;
   syncSliders();
   showProblems();
@@ -1005,7 +1005,7 @@ function showTab(name) {
  * are put to what is kept when the page loads.
  */
 function buildChoices() {
-  fillSelect($('cast'), [['fully', t('Fully')], ['gently', t('Gently')]], plan.CAST_STRENGTHS.includes(settings.get('cast')) ? settings.get('cast') : switches.castStrength);
+  fillSelect($('cast'), [['gently', t('Gently')], ['fully', t('Fully')]], plan.CAST_STRENGTHS.includes(settings.get('cast')) ? settings.get('cast') : switches.castStrength);
   showCastNote();
   $('full-grain').checked = Boolean(settings.get('fullGrain'));
   $('lossless-field').hidden = !switches.windowLossless;
@@ -1013,9 +1013,9 @@ function buildChoices() {
   showSizeNote();
 }
 function showCastNote() {
-  $('cast-note').textContent = $('cast').value === 'gently'
-    ? t('Fit to this footage moves a colour cast part of the way. Safe for footage that is meant to look warm or cool.')
-    : t('Fit to this footage neutralises a clear colour cast, and leaves a mild warmth (a golden hour, a lamp) alone.');
+  $('cast-note').textContent = $('cast').value === 'fully'
+    ? t('Fit to this footage estimates the light with three published methods and corrects all of a colour cast, less when they disagree.')
+    : t('Fit to this footage estimates the light with three published methods and corrects about half of a colour cast, so a warm or cool picture keeps its feel.');
 }
 $('cast').addEventListener('change', () => {
   settings.set('cast', $('cast').value);
@@ -1111,7 +1111,7 @@ async function startGrade() {
     // Show me the file opens the folder.
     // A name that says another kind than the Format was written as the name
     // says, and the line says so rather than leaving the two to disagree.
-    lastDone = { kind: 'one', path: r.path, format: r.format && r.format !== state.format ? r.format : null, lengthNote: Boolean(r.note) };
+    lastDone = { kind: 'one', path: r.path, format: r.format && r.format !== state.format ? r.format : null, lengthNote: Boolean(r.note), soundNote: Boolean(r.soundReencoded) };
     run.done(doneCard(lastDone));
     const line = document.querySelector('#run .k-run-done-where');
     if (line) line.title = r.path;
@@ -1151,8 +1151,11 @@ function doneCard(d) {
     const named = d.format
       ? t('Saved as {name} ({format}, as the name says)', { name: nameOf(d.path), format: (plan.OUTPUT_FORMATS[d.format] || {}).label || d.format })
       : t('Saved as {name}', { name: nameOf(d.path) });
-    const note = d.lengthNote ? t('The original does not say how long it is, so the finished video could not be checked for being complete. Play it through once.') : '';
-    return { title: t('Done. Graded.'), where: note ? `${named}. ${note}` : named };
+    const notes = [
+      d.lengthNote ? t('The original does not say how long it is, so the finished video could not be checked for being complete. Play it through once.') : '',
+      d.soundNote ? t('Where the new file could not hold the original sound, it was re-encoded as AAC.') : '',
+    ].filter(Boolean).join(' ');
+    return { title: t('Done. Graded.'), where: notes ? `${named}. ${notes}` : named };
   }
   const folders = d.folders || [];
   const written = d.graded;
@@ -1167,6 +1170,7 @@ function doneCard(d) {
       : tn(inFolders, 'Saved {n} file in {folders} new folders', 'Saved {n} files in {folders} new folders', { folders: Kit.num(folders.length) });
     where += `. ${tn(d.besideCount, '{n} was saved next to its original', '{n} were saved next to their originals')}`;
   } else if (written) where = t('Saved next to each original');
+  if (d.soundNote) where += `${where ? '. ' : ''}${t('Where the new file could not hold the original sound, it was re-encoded as AAC.')}`;
   if (d.stopped) where += `${where ? '. ' : ''}${t('The rest were left as they were. Press Grade again to carry on with them.')}`;
   let title;
   if (d.stopped && !d.tried) title = tn(d.n, 'Stopped. The video was not changed.', 'Stopped. None of the {n} videos were changed.');
@@ -1203,7 +1207,7 @@ async function gradeMany() {
   state.stopped = null;
   const items = state.videos.map((v) => {
     const kept = before && before.done.get(v.path);
-    return { name: v.name, path: v.path, state: kept ? 'done' : 'waiting', note: '', out: kept ? kept.out : null, folder: kept ? kept.folder : null };
+    return { name: v.name, path: v.path, state: kept ? 'done' : 'waiting', note: '', out: kept ? kept.out : null, folder: kept ? kept.folder : null, soundReencoded: Boolean(kept && kept.soundReencoded) };
   });
   const rows = () => items.map((it) => ({ name: it.name, state: it.state, note: it.note }));
   const beside = settings.get('beside');
@@ -1234,6 +1238,7 @@ async function gradeMany() {
       it.state = 'done';
       it.out = r.path;
       it.folder = r.folder || null;
+      it.soundReencoded = Boolean(r.soundReencoded);
       belt.made(r.path);   // in a flow, each result in the flow's folder is reported
     } else {
       it.state = 'failed';
@@ -1262,13 +1267,13 @@ async function gradeMany() {
   const besideCount = written.filter((it) => !it.folder).length;
   const nameOf = (p) => p.split(/[\\/]/).pop();
   if (stoppedAt !== null) {
-    state.stopped = { run: thisRun, paths: state.videos.map((v) => v.path), done: new Map(written.map((it) => [it.path, { out: it.out, folder: it.folder }])) };
+    state.stopped = { run: thisRun, paths: state.videos.map((v) => v.path), done: new Map(written.map((it) => [it.path, { out: it.out, folder: it.folder, soundReencoded: it.soundReencoded }])) };
   }
   const oneFolder = folders.length === 1 && !besideCount;
   state.outPath = oneFolder ? folders[0] : (written[0] && written[0].out) || null;
   const facts = {
     kind: 'many', n, tried, graded: written.length, failed, folders: folders.map(nameOf), besideCount,
-    seconds, stopped: stoppedAt !== null, path: state.outPath,
+    seconds, stopped: stoppedAt !== null, path: state.outPath, soundNote: written.some((it) => it.soundReencoded),
   };
   lastDone = stoppedAt === null ? facts : null;
   run.done(doneCard(facts));
@@ -1457,8 +1462,8 @@ async function restore() {
       state.outPath = d.path;
       const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
       lastDone = d.kind === 'one'
-        ? { kind: 'one', path: d.path, format: typeof d.format === 'string' ? d.format : null, lengthNote: Boolean(d.lengthNote) }
-        : { kind: 'many', n: num(d.n), tried: num(d.tried), graded: num(d.graded), failed: num(d.failed), folders: (Array.isArray(d.folders) ? d.folders : []).map(String), besideCount: num(d.besideCount), seconds: d.seconds == null ? null : num(d.seconds), stopped: false, path: d.path };
+        ? { kind: 'one', path: d.path, format: typeof d.format === 'string' ? d.format : null, lengthNote: Boolean(d.lengthNote), soundNote: Boolean(d.soundNote) }
+        : { kind: 'many', n: num(d.n), tried: num(d.tried), graded: num(d.graded), failed: num(d.failed), folders: (Array.isArray(d.folders) ? d.folders : []).map(String), besideCount: num(d.besideCount), seconds: d.seconds == null ? null : num(d.seconds), stopped: false, path: d.path, soundNote: Boolean(d.soundNote) };
       run.done(doneCard(lastDone));
     }
   } catch (err) { /* nothing to put back; the start screen is there */ }

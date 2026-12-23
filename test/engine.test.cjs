@@ -112,6 +112,17 @@ test('the sound can be re-encoded when copying it will not fit the container', (
   assert.deepEqual(built.args.slice(built.args.indexOf('-c:a')), ['-c:a', 'aac', '-b:a', '256k', '-movflags', '+faststart']);
 });
 
+test('several sound tracks are each named, and an uneven frame rate is encoded without B-frames', () => {
+  const args = engine.buildRender(job(), measured({ audioTracks: [1, 2], textSubtitle: 3 })).args;
+  assert.deepEqual(args.slice(args.indexOf('-map'), args.indexOf('-vf')), ['-map', '0:V:0', '-map', '0:1', '-map', '0:2']);
+  const mkv = engine.buildRender(job(), measured({ audioTracks: [1, 2], textSubtitle: 3 }), { out: '/clips/b.mkv' }).args;
+  assert.ok(mkv.includes('0:3'), 'an MKV keeps the text subtitles it had');
+  assert.ok(!engine.buildRender(job(), measured({ audioTracks: [1] })).args.includes('-map'));
+  assert.ok(!args.includes('-bf'));
+  const uneven = engine.buildRender(job(), measured({ variableRate: true })).args;
+  assert.equal(uneven[uneven.indexOf('-bf') + 1], '0');
+});
+
 test('a job with no video is refused rather than run', () => {
   assert.throws(() => engine.buildRender({}, measured()), /no video to grade/);
 });
@@ -192,7 +203,8 @@ test('the automatic correction with nothing measured is a gentle lift', () => {
 });
 
 test('the automatic sliders compile to something a person could have set', () => {
-  const built = engine.buildRender(job({ grade: plan.autoGrade(FLAT) }), measured());
+  const cast = { sliders: { gently: { temperature: -18, tint: 0 } } };
+  const built = engine.buildRender(job({ grade: plan.autoGrade(FLAT, { cast }) }), measured());
   assert.deepEqual(stages(built), [
     'colorlevels=rimin=0.0083:gimin=0.0083:bimin=0.0083:rimax=0.8502:gimax=0.8502:bimax=0.8502',
     "curves=all='0/0 0.25/0.248 0.75/0.757 1/1'",
@@ -864,7 +876,29 @@ test('the sound is re-encoded only when the container cannot hold it', { skip: p
 test('ffmpeg\'s words about sound are told apart from every other failure', () => {
   assert.equal(engine.soundRefused({ stderr: 'Could not find tag for codec pcm_s16le in stream #1, codec not currently supported in container' }), true);
   assert.equal(engine.soundRefused({ stderr: 'Tag 0x6c70 incompatible with output codec id \'86017\'' }), true);
+  assert.equal(engine.soundRefused({ stderr: '[mov @ 0x1] flac only supported in MP4.' }), true);
+  assert.equal(engine.soundRefused({ stderr: 'truehd in MP4 support is experimental, add \'-strict -2\'' }), true);
+  assert.equal(engine.soundRefused({ stderr: 'No wav codec tag found for codec pcm_bluray' }), true);
+  assert.equal(engine.soundRefused({ stderr: 'fatal error, input packet contains no samples' }), true);
   assert.equal(engine.soundRefused({ stderr: 'No space left on device' }), false);
   assert.equal(engine.soundRefused({ stderr: 'Error initializing filters: Invalid argument' }), false);
   assert.equal(engine.soundRefused({}), false);
+});
+
+test('a cancel stops the measuring at once, and a measure asked for after it never starts', real, async () => {
+  // Long and large enough that measuring it takes longer than the wait below.
+  const src = path.join(media, 'long-measure.mp4');
+  require('node:child_process').execFileSync(FFMPEG, ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=s=1920x1080:r=30',
+    '-t', '60', '-c:v', 'libx264', '-preset', 'ultrafast', '-g', '600', '-pix_fmt', 'yuv420p', src]);
+  const ctl = engine.control();
+  const started = Date.now();
+  const measuring = engine.probe(bins(), src, { ctl, cast: true });
+  setTimeout(() => ctl.cancel(), 150);
+  await assert.rejects(measuring, (err) => err.cancelled === true);
+  assert.ok(Date.now() - started < 1500, `measuring went on for ${Date.now() - started} ms after the cancel`);
+  assert.equal(ctl.child, null);
+  await assert.rejects(engine.probe(bins(), src, { ctl }), (err) => err.cancelled === true);
+  // Without a handle nothing changes: the clip measures in full.
+  const m = await engine.probe(bins(), src, { cast: true });
+  assert.ok(m.stats && m.stats.ylow != null);
 });

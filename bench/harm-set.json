@@ -1,0 +1,104 @@
+[
+ {
+  "name": "lawn-turf-1",
+  "licence": "CC0",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/09/Mowed_fresh_green_seamless_healthy_lawn_grass_turf_texture.jpg/500px-Mowed_fresh_green_seamless_healthy_lawn_grass_turf_texture.jpg",
+  "sha256": "bb6ab2b1d0bdb6d6bf3dbe6e69c9e9da8a30b75467ba4b516d5cdc5fbd0923d7"
+ },
+ {
+  "name": "lawn-turf-2",
+  "licence": "CC0",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/90/Lush_green_seamless_healthy_lawn_grass_turf_garden_mowed_texture.jpg/500px-Lush_green_seamless_healthy_lawn_grass_turf_garden_mowed_texture.jpg",
+  "sha256": "0f8c904c90a47496f1011fa4076447c95852daeab5148bd6509827801bc1aa04"
+ },
+ {
+  "name": "lawn-blades",
+  "licence": "CC0",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5d/Grass_at_a_lawn_with_morning_dew_05.jpg/500px-Grass_at_a_lawn_with_morning_dew_05.jpg",
+  "sha256": "8fa1162855cd513b5ed7451cd3bbf4612177fceb5e6265960d5c6a971dc0311e"
+ },
+ {
+  "name": "lawn-park",
+  "licence": "CC0",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4d/Oamaru_Public_Gardens_-_Path_and_lawn_area.jpg/500px-Oamaru_Public_Gardens_-_Path_and_lawn_area.jpg",
+  "sha256": "ba706cc0b770bf3931f465986b89db425ad47ce22dfbb4fc402cc5800ee4683e"
+ },
+ {
+  "name": "sky-and-roof",
+  "licence": "CC0",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/05/Clear_blue_sky_in_October.jpg/500px-Clear_blue_sky_in_October.jpg",
+  "sha256": "7735406772d01816ba3e6a1e0d089746b2c99e21dc8dba699c7e061b937e5d1a"
+ },
+ {
+  "name": "sky-clear",
+  "licence": "CC0",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/24/Clear_blue_sky_%284-12-2026%29.jpg/500px-Clear_blue_sky_%284-12-2026%29.jpg",
+  "sha256": "9a744947bb660623c18d1a194c721836db1b21e9837c9cb9c0778b8821d8757d"
+ },
+ {
+  "name": "sky-cloud-tree",
+  "licence": "CC0",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bf/Clear_Sky_%2C_Amazing_Summer.jpg/500px-Clear_Sky_%2C_Amazing_Summer.jpg",
+  "sha256": "a671badca0f0560331a7574736e147bf5157ea27fb393c924833ccc3c4ebd85e"
+ },
+ {
+  "name": "sky-clouds",
+  "licence": "CC0",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ea/Bright_blue_sky_with_scenic_white_cloud_patterns.jpg/500px-Bright_blue_sky_with_scenic_white_cloud_patterns.jpg",
+  "sha256": "ac2462ee4ffcec5042b5474e662cfd7cfd18ee42141dd0b28e83c1629a59ede2"
+ },
+ {
+  "name": "sand-smooth",
+  "licence": "CC0",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/74/Smooth_clean_beach_shore_sand_seamless_ground_texture.jpg/500px-Smooth_clean_beach_shore_sand_seamless_ground_texture.jpg",
+  "sha256": "36570d8a683dc03d2c398ac5fb050f1261c090c59525f4dcd600101763d73104"
+ },
+ {
+  "name": "sand-ripples",
+  "licence": "CC0",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9a/Rippled_wavy_beach_sand_seamless_ground_texture.jpg/500px-Rippled_wavy_beach_sand_seamless_ground_texture.jpg",
+  "sha256": "c1b89ecb650acf53894020f941fecab5db53dd152a51096421c6fb798160a2d1"
+ },
+ {
+  "name": "sand-pale",
+  "licence": "Public domain",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8e/Sand_beach_texture.jpg/500px-Sand_beach_texture.jpg",
+  "sha256": "45d63e45540f84752ae43972c2096a24bea23b565e95a18d886788aa31f799ac"
+ },
+ {
+  "name": "dry-grass-tall",
+  "licence": "CC0",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2a/Dry_grass_in_Lah%C3%A4lla.jpg/500px-Dry_grass_in_Lah%C3%A4lla.jpg",
+  "sha256": "e6db9f226e3fa5a1cbb116015423264fff2d1c26869a23763ad2d60001262504"
+ },
+ {
+  "name": "dry-grass-shore",
+  "licence": "CC0",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/40/Dry_grass_by_the_beach_in_Norrkila.jpg/500px-Dry_grass_by_the_beach_in_Norrkila.jpg",
+  "sha256": "8a09e3b661dcfd54168b8d203499eec5e1e32dfb165def1846be41620a1dfff3"
+ },
+ {
+  "name": "dry-grass-dense",
+  "licence": "CC0",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/36/Last_year%27s_dry_grass_in_Norrkila.jpg/500px-Last_year%27s_dry_grass_in_Norrkila.jpg",
+  "sha256": "c57266d6a6bdd31cd07c982d65589b810060ffce9d62f9ed5860008ab04ff2ac"
+ },
+ {
+  "name": "dry-grass-tufts",
+  "licence": "CC0",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dc/Last_year%27s_tufts_of_grass_-_overcast_day.jpg/500px-Last_year%27s_tufts_of_grass_-_overcast_day.jpg",
+  "sha256": "0467ae628855814d8afd35417efee25a552b00c53f8dd77438ca98356403c71f"
+ },
+ {
+  "name": "skin-fingers",
+  "licence": "CC0",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5f/Human_skin_close-up.jpg/500px-Human_skin_close-up.jpg",
+  "sha256": "8acee3245af2912aa046c8a4e3bc667e2cc4dda121ab9d7d959d45d11f199419"
+ },
+ {
+  "name": "skin-arm",
+  "licence": "CC0",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/75/Image_skin_texture.jpg/500px-Image_skin_texture.jpg",
+  "sha256": "8acdabcb7544541640ac98635559021edcddb648423879f5986613402ed98bf3"
+ }
+]

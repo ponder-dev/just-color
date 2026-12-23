@@ -1,0 +1,138 @@
+{
+  "about": "What bench-cast.cjs gives for these constants of src/cast.js. Written by --write-expected.",
+  "split": {
+    "rule": "first byte of the SHA-1 of the file name, even is the fitting half",
+    "names": "8c341f049b84748b4e339c912453d58d9ea2446c"
+  },
+  "constants": {
+    "TAU": 0.323,
+    "CERTAINTY_POWER": 1.56,
+    "SPREAD_WEIGHT": 1.1,
+    "OFF_LOCUS_WEIGHT": 5.75,
+    "VARIETY_HALF": 0.101,
+    "TINT_LIMIT": 0.117,
+    "TINT_TAU": 0.121,
+    "TINT_SPREAD_WEIGHT": 1.1,
+    "KNEE": 2.12
+  },
+  "code": "ec2e9daba8d41225a692290188162d2ff8212177d09fdea5f0c6644249f2cd61",
+  "figures": {
+    "fitting half": {
+      "pictures": 289,
+      "added casts": {
+        "new": [
+          "7.42",
+          "5.28",
+          "15.00"
+        ],
+        "1.0.4 fully": [
+          "9.13",
+          "8.29",
+          "16.83"
+        ]
+      },
+      "own light": {
+        "new": [
+          "8.42",
+          "5.40",
+          "19.03"
+        ],
+        "1.0.4 fully": [
+          "9.21",
+          "7.90",
+          "18.31"
+        ]
+      },
+      "balanced pictures": {
+        "new": [
+          "0.85",
+          "0.18",
+          "2.98"
+        ],
+        "1.0.4 fully": [
+          "5.78",
+          "0.00",
+          "18.36"
+        ]
+      },
+      "close-ups": {
+        "new": [
+          "1.18",
+          "0.23",
+          "4.23"
+        ],
+        "1.0.4 fully": [
+          "7.75",
+          "2.60",
+          "20.61"
+        ]
+      }
+    },
+    "held out half": {
+      "pictures": 279,
+      "added casts": {
+        "new": [
+          "7.44",
+          "5.20",
+          "15.19"
+        ],
+        "1.0.4 fully": [
+          "9.06",
+          "8.29",
+          "16.62"
+        ]
+      },
+      "own light": {
+        "new": [
+          "7.42",
+          "5.34",
+          "17.02"
+        ],
+        "1.0.4 fully": [
+          "8.77",
+          "7.03",
+          "17.67"
+        ]
+      },
+      "balanced pictures": {
+        "new": [
+          "0.78",
+          "0.18",
+          "2.73"
+        ],
+        "1.0.4 fully": [
+          "5.82",
+          "0.00",
+          "17.97"
+        ]
+      },
+      "close-ups": {
+        "new": [
+          "1.05",
+          "0.23",
+          "3.70"
+        ],
+        "1.0.4 fully": [
+          "7.06",
+          "1.47",
+          "19.97"
+        ]
+      }
+    },
+    "photographs": {
+      "pictures": 17,
+      "harm": {
+        "new": [
+          "2.49",
+          "0.54",
+          "7.10"
+        ],
+        "1.0.4 fully": [
+          "12.73",
+          "17.16",
+          "20.85"
+        ]
+      }
+    }
+  }
+}

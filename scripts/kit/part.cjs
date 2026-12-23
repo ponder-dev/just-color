@@ -1,4 +1,4 @@
-/* PonderDev kit 1.5.0, built from kit/src. Do not edit: run bin/kit-sync. */
+/* PonderDev kit 1.5.2, built from kit/src. Do not edit: run bin/kit-sync. */
 'use strict';
 /*
  * The tool's own part, for the Tool Belt: what electron-builder just packed,
@@ -40,6 +40,12 @@ function sha256(file) {
   return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 }
 
+// A shared ffmpeg build is a folder (Fits' linux-x64/) with bin/ffmpeg and
+// lib/ beside it: the belt's shared copy, never the part's.
+function sharedBuild(dir) {
+  return ['ffmpeg', 'ffmpeg.exe'].some((f) => fs.existsSync(path.join(dir, 'bin', f)));
+}
+
 // The packed app's resources folder for this platform.
 function resourcesDir(platform, dist) {
   const tries = [];
@@ -69,9 +75,9 @@ function walk(dir, base = dir, out = []) {
   return out;
 }
 
-function make(platform, { dist = path.join(ROOT, 'dist') } = {}) {
+function make(platform, { root = ROOT, dist = path.join(root, 'dist') } = {}) {
   if (!SUFFIX[platform]) fail(`unknown platform '${platform}' (mac, linux or windows)`);
-  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   const product = String(pkg.productName || pkg.name).replace(/\s+/g, '');
   const res = resourcesDir(platform, dist);
   if (!res) fail(`no packed app (app.asar, or app/ with asar off) under ${dist} for ${platform}: build the installers first`);
@@ -86,7 +92,7 @@ function make(platform, { dist = path.join(ROOT, 'dist') } = {}) {
       // The shared ffmpeg and ffprobe stay out; anything else a tool keeps in
       // that folder (Just Sound's deep-filter) is its own and goes in.
       needsFfmpeg = true;
-      const own = fs.readdirSync(full).filter((f) => !/^ff(mpeg|probe)([-.]|$)/.test(f));
+      const own = fs.readdirSync(full).filter((f) => !/^ff(mpeg|probe)([-.]|$)/.test(f) && !sharedBuild(path.join(full, f)));
       for (const f of own) fs.cpSync(path.join(full, f), path.join(stage, 'ffmpeg', f), { recursive: true });
       continue;
     }
@@ -97,7 +103,7 @@ function make(platform, { dist = path.join(ROOT, 'dist') } = {}) {
   }
 
   let electron = '';
-  try { electron = require(require.resolve('electron/package.json', { paths: [ROOT] })).version; } catch (e) { electron = ''; }
+  try { electron = require(require.resolve('electron/package.json', { paths: [root] })).version; } catch (e) { electron = ''; }
   if (!electron) fail('electron is not installed here, so the part cannot say which runtime it was built with');
 
   const files = {};
@@ -126,5 +132,5 @@ function make(platform, { dist = path.join(ROOT, 'dist') } = {}) {
   return { file: out, sha256: sum, manifest };
 }
 
-module.exports = { make, resourcesDir, SUFFIX };
+module.exports = { make, resourcesDir, sharedBuild, SUFFIX };
 if (require.main === module) make(process.argv[2]);

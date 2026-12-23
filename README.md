@@ -78,12 +78,12 @@ justcolor clip.mp4 --exposure 20 --contrast 15 # any of the seven sliders
 justcolor clip.mp4 --auto --saturation 0       # fitted, with one slider overridden
 justcolor clip.mp4 --look grain -o out.mov     # somewhere specific; the extension picks the format
 justcolor clip.mp4 --lossless                  # a lossless file for another tool to read
-justcolor clip.mp4 --auto --cast gently        # fit, but leave a colour cast mostly as it is
+justcolor clip.mp4 --auto --cast fully         # fit, correcting a colour cast all the way
 justcolor clip.mp4 --look grain --full-grain   # grain at full quality, and full size
 justcolor clip.mp4 --auto --dry-run            # the numbers and the command, nothing written
 ```
 
-`--auto` measures five moments spread through the clip and fits to their median. When the footage is too flat to fit (black, noise, a title card), or the moments disagree widely, it fits nothing, leaves the sliders at zero and says so on stderr.
+`--auto` measures moments spread through the clip: up to five for the levels and exposure, fitted to their median, and up to eight for the colour (three of each for a clip under two seconds). When the footage is too flat to fit (black, noise, a title card), or the moments disagree widely, it fits nothing, leaves the sliders at zero and says so on stderr.
 
 A still picture, a file with no picture and a file ffmpeg cannot read are each
 refused with a sentence saying so (exit 1). It never reads stdin.
@@ -107,10 +107,10 @@ they are set. On Windows and Linux, Choose a folder sits beside Choose videos.
 The setting Save next to the originals instead (kept between runs) shows with a
 folder in.
 
-`--auto` corrects a clear colour cast fully (`--cast fully`, the default) and
-leaves a mild deliberate warmth, a golden hour or a lamp lit room, alone.
-`--cast gently` is how it worked before: a cast is moved only a part of the
-way. In the window it is "How strongly to correct colour", kept between runs.
+For the colour, `--auto` estimates the light from the whole picture with three
+published methods, corrects less when they disagree, and leaves a picture that
+is already balanced alone. `--cast gently`, the default, applies about half of
+that estimate; `--cast fully` all of it. In the window it is "How strongly to correct colour", kept between runs.
 
 The grain look is noise, and noise is expensive in h264: at full quality it
 wrote about sixteen times the source. So by default its bitrate is held to
@@ -167,7 +167,7 @@ credits** in the footer.
 `npm run licences` regenerates that screen from those files, and the build
 scripts run it first so a stale one cannot ship.
 
-Built with kit 1.5.0, the parts every Just tool shares (`kit.lock` says which
+Built with kit 1.5.2, the parts every Just tool shares (`kit.lock` says which
 files, and the licences screen says so too).
 
 ## Tests

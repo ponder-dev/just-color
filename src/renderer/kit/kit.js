@@ -1,4 +1,4 @@
-/* PonderDev kit 1.5.0, built from kit/src. Do not edit: run bin/kit-sync. */
+/* PonderDev kit 1.5.2, built from kit/src. Do not edit: run bin/kit-sync. */
 'use strict';
 /* --- icons.js --- */
 /* kit icons: one set, drawn once, used by name in every Just tool (decided
@@ -1515,4 +1515,4 @@
     };
   };
 })(window.Kit = window.Kit || {});
-window.Kit.VERSION = '1.5.0';
+window.Kit.VERSION = '1.5.2';

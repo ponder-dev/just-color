@@ -1,7 +1,7 @@
 {
   "name": "justcolor",
   "productName": "Just Color",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "Make a video look right. Apply a conversion LUT, adjust the grade, add a film look, entirely on your own machine.",
   "author": {
     "name": "PonderDev",
@@ -23,7 +23,7 @@
   "private": true,
   "scripts": {
     "start": "electron .",
-    "test": "node test/fetch-cache.test.cjs && node test/plan.test.cjs && node test/engine.test.cjs && node test/safety.test.cjs && node test/lut.test.cjs && node test/cli.test.cjs && node test/contract.test.cjs && node test/switches.test.cjs && node test/skill.test.cjs && node test/binaries.test.cjs && node test/workflow.test.cjs",
+    "test": "node test/fetch-cache.test.cjs && node test/plan.test.cjs && node test/cast.test.cjs && node test/cast-harm.test.cjs && node test/engine.test.cjs && node test/safety.test.cjs && node test/lut.test.cjs && node test/cli.test.cjs && node test/contract.test.cjs && node test/switches.test.cjs && node test/skill.test.cjs && node test/binaries.test.cjs && node test/workflow.test.cjs",
     "test:window": "node scripts/electron.cjs test/window.test.cjs",
     "test:preview": "node scripts/electron.cjs test/preview.test.cjs",
     "test:pixels": "node scripts/electron.cjs test/pixelmatch.test.cjs",
@@ -54,5 +54,8 @@
     "licenses/**/*",
     "agents/**/*",
     "scripts/link-skill.cjs"
-  ]
+  ],
+  "overrides": {
+    "@electron-internal/extract-zip": "1.0.5"
+  }
 }

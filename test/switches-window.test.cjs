@@ -38,7 +38,13 @@ main.registerHandlers();
 
 const ROOT = path.join(__dirname, '..');
 const RENDERER = path.join(ROOT, 'src', 'renderer');
-const shots = process.argv[2];
+// The folder for screenshots, if one is given after this file's name; switches
+// such as --no-sandbox may come before it, so its place in argv is not fixed.
+const shots = (() => {
+  const at = process.argv.findIndex((a) => /(^|[\\/])switches-window\.test\.cjs$/.test(a));
+  const next = at >= 0 ? process.argv[at + 1] : undefined;
+  return next && !next.startsWith('-') ? next : undefined;
+})();
 const problems = [];
 
 let FFMPEG = null;
@@ -185,9 +191,9 @@ app.whenReady().then(async () => {
     const el = document.getElementById('cast');
     return { values: [...el.options].map((o) => o.value), labels: [...el.options].map((o) => o.textContent), value: el.value, label: document.querySelector('label[for=cast]').textContent };
   })()`);
-  if (JSON.stringify(cast.values) !== '["fully","gently"]') problems.push('the cast select should offer fully and gently: ' + JSON.stringify(cast));
+  if (JSON.stringify(cast.values) !== '["gently","fully"]') problems.push('the cast select should offer gently, the default, then fully: ' + JSON.stringify(cast));
   if (cast.value !== switches.castStrength) problems.push(`the cast select should start on the constant (${switches.castStrength}): ${cast.value}`);
-  if (cast.label !== 'How strongly to correct colour' || cast.labels.join('/') !== 'Fully/Gently') problems.push('the cast words are wrong: ' + JSON.stringify(cast));
+  if (cast.label !== 'How strongly to correct colour' || cast.labels.join('/') !== 'Gently/Fully') problems.push('the cast words are wrong: ' + JSON.stringify(cast));
 
   const fit = async () => {
     await evalIn(`document.getElementById('auto').click()`);
@@ -198,12 +204,15 @@ app.whenReady().then(async () => {
   const full = await fit();
   await change('cast', 'gently');
   const gentle = await fit();
-  if (!(full < 0 && gentle < 0 && Math.abs(full) > Math.abs(gentle))) problems.push(`Fit should pull an orange cast harder fully than gently: ${full} against ${gentle}`);
+  const read = await evalIn(`state.measurements.cast && state.measurements.cast.sliders`);
+  if (!read) problems.push('the clip was measured with no estimate of its colour');
+  else if (full !== read.fully.temperature || gentle !== read.gently.temperature) problems.push(`Fit should follow the estimate at each strength: ${full} and ${gentle} against ${JSON.stringify(read)}`);
   const kept = await evalIn(`localStorage.getItem('justcolor.settings')`);
   if (!/"cast":"gently"/.test(String(kept))) problems.push('the cast choice was not kept: ' + kept);
+  const gentleNote = await text('cast-note');
   await change('cast', 'fully');
   const castNote = await text('cast-note');
-  if (!/neutralises a clear colour cast/.test(castNote)) problems.push('the cast note does not follow the choice: ' + castNote);
+  if (!/about half/.test(gentleNote) || !/all of a colour cast/.test(castNote)) problems.push('the cast note does not follow the choice: ' + JSON.stringify([gentleNote, castNote]));
   await evalIn(`document.getElementById('auto').click()`);
   await snap('editor-dark');
 
