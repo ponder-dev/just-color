@@ -101,6 +101,16 @@ test('an ffmpeg too old for the timing words is given its own', () => {
   assert.ok(!args.includes('-fps_mode') && !args.includes('-enc_time_base:v'));
 });
 
+test('with a timecode, only the old timing words leave the timecode track for later', () => {
+  const tc = measured({ timecode: '10:00:00:00' });
+  const later = (opts, m = tc) => engine.buildRender(job(), m, opts).args.join(' ').includes('-write_tmcd 0');
+  assert.ok(later({ oldTiming: true, out: '/clips/b.mov' }));
+  assert.ok(later({ oldTiming: true, out: '/clips/b.mp4' }));
+  assert.ok(!later({ oldTiming: true, out: '/clips/b.mkv' }), 'an MKV has no such track');
+  assert.ok(!later({ oldTiming: true, out: '/clips/b.mov' }, measured()), 'no timecode');
+  assert.ok(!later({ out: '/clips/b.mov' }), 'a newer ffmpeg writes it in the one run');
+});
+
 test('a video with no sound gets no audio stream rather than an empty one', () => {
   const built = engine.buildRender(job(), measured({ hasAudio: false }));
   assert.ok(built.args.includes('-an'));
@@ -901,4 +911,83 @@ test('a cancel stops the measuring at once, and a measure asked for after it nev
   // Without a handle nothing changes: the clip measures in full.
   const m = await engine.probe(bins(), src, { cast: true });
   assert.ok(m.stats && m.stats.ylow != null);
+});
+
+test('a clock that does not start at zero, or subtitles past the picture, is not a video cut short', real, async () => {
+  const base = mk('base.mp4', '-f', 'lavfi', '-i', 'testsrc2=s=160x90:r=10:d=3', '-f', 'lavfi', '-i', 'sine=d=3',
+    '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest');
+  const srt = path.join(media, 's.srt');
+  fs.writeFileSync(srt, '1\n00:00:01,000 --> 00:00:20,000\nhi\n');
+  const sources = [
+    mk('clock10.mkv', '-i', base, '-c', 'copy', '-output_ts_offset', '10'),
+    mk('subs.mkv', '-i', base, '-i', srt, '-c', 'copy', '-c:s', 'srt'),
+  ];
+  for (const src of sources) {
+    const m = await engine.probe(bins(), src);
+    assert.ok(Math.abs(m.duration - 3) < 0.2, `${path.basename(src)} is 3 seconds, not ${m.duration}`);
+    for (const format of ['mp4', 'mkv']) {
+      const out = `${src}.graded.${format}`;
+      const j = { video: src, lut: null, grade: null, look: 'none', output: { format } };
+      await engine.render(FFMPEG, j, m, { out, ffprobe: FFPROBE });
+      assert.ok(fs.existsSync(out));
+    }
+  }
+});
+
+test('HDR is made ordinary video before anything looks at it, unless a LUT does the converting', real, async () => {
+  const lut = path.join(media, 'same.cube');
+  fs.writeFileSync(lut, 'LUT_3D_SIZE 2\n0 0 0\n1 0 0\n0 1 0\n1 1 0\n0 0 1\n1 0 1\n0 1 1\n1 1 1\n');
+  for (const [name, transfer] of [['hlg', 'arib-std-b67'], ['pq', 'smpte2084']]) {
+    const src = mk(`${name}.mp4`, '-f', 'lavfi', '-i', 'testsrc2=s=160x90:r=10:d=3', '-vf',
+      `format=yuv420p10le,setparams=color_primaries=bt2020:color_trc=${transfer}:colorspace=bt2020nc:range=tv`,
+      '-c:v', 'libx264', '-preset', 'ultrafast');
+    const j = { video: src, lut: null, grade: null, look: 'none', output: { format: 'mp4' } };
+    const m = await engine.probe(bins(), src);
+    assert.ok(engine.buildRender(j, m).filter.startsWith(`zscale=tin=${transfer}`), engine.buildRender(j, m).filter);
+    const out = path.join(media, `${name}-graded.mp4`);
+    await engine.render(FFMPEG, j, m, { out, ffprobe: FFPROBE });
+    const tags = execFileSync(FFPROBE, ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=color_transfer,color_primaries', '-of', 'csv=p=0', out], { encoding: 'utf8' });
+    assert.equal(tags.trim(), 'bt709,bt709');
+    // What was measured is the converted picture, not the HDR one.
+    assert.notEqual(m.stats.yavg, (await engine.probeStats(FFMPEG, src, 1.5)).yavg);
+    assert.ok(plan.validate(j, m).some((p) => p.level === 'warning' && /converted to ordinary video/.test(p.message)));
+
+    const through = await engine.probe(bins(), src, { lut });
+    assert.ok(engine.buildRender({ ...j, lut }, through).filter.startsWith('lut3d='), 'the LUT is the conversion');
+    assert.ok(engine.buildRender({ ...j, lut }, m).filter.startsWith('lut3d='));
+    assert.ok(!plan.validate({ ...j, lut }, through).some((p) => /HDR/.test(p.message)));
+  }
+  assert.ok(plan.validate({ video: '/v/a.mp4' }, { hdrKept: true }).some((p) => /cannot convert it/.test(p.message)));
+});
+
+test('black bars are not measured as part of the picture', real, async () => {
+  // A dim-to-middling picture with no black of its own, then the same one between bars.
+  const plain = ['-f', 'lavfi', '-i', 'testsrc2=s=240x180:r=10:d=2,lutyuv=y=val*0.4+70'];
+  const bare = await engine.probe(bins(), mk('bare.mp4', ...plain, '-pix_fmt', 'yuv420p'), { cast: true });
+  for (const [name, pad] of [['pillar', 'pad=320:180:40:0'], ['letter', 'pad=240:240:0:30']]) {
+    const m = await engine.probe(bins(), mk(`${name}.mp4`, ...plain, '-vf', pad, '-pix_fmt', 'yuv420p'), { cast: true });
+    // Three levels of room: another build of ffmpeg scales the edge beside a bar a little differently.
+    for (const k of ['ylow', 'yavg', 'yhigh', 'ymin', 'ymax']) assert.ok(Math.abs(m.stats[k] - bare.stats[k]) <= 3, `${name} ${k}: ${m.stats[k]} against ${bare.stats[k]}`);
+    const [a, b] = [plan.autoGrade(m.stats), plan.autoGrade(bare.stats)];
+    assert.ok(Math.abs(a.exposure - b.exposure) <= 1, `${name}: exposure ${a.exposure} against ${b.exposure}`);
+  }
+});
+
+// The old ffmpeg is stood in for: it refuses -fps_mode, writes down what it was
+// asked and hands over the source as its result.
+test('an old ffmpeg adds the timecode track in a second pass that only copies', { skip: !FFMPEG || process.platform === 'win32' }, async () => {
+  const bare = mk('tc-bare.mp4', '-f', 'lavfi', '-i', 'testsrc2=size=160x90:rate=25', '-t', '1', '-pix_fmt', 'yuv420p');
+  const file = mk('tc.mov', '-i', bare, '-c', 'copy', '-timecode', '10:00:00:00');
+  const measurements = await engine.probe(bins(), file);
+  assert.equal(measurements.timecode, '10:00:00:00');
+  const dir = fs.mkdtempSync(path.join(media, 'old-'));
+  const log = path.join(media, 'asked.txt');
+  const old = path.join(media, 'old-ffmpeg');
+  fs.writeFileSync(old, `#!/bin/sh\ncase "$*" in *-fps_mode*) echo "Unrecognized option 'fps_mode'." >&2; exit 1;; esac\necho "$*" >> '${log}'\nfor out; do :; done\ncp '${file}' "$out"\n`, { mode: 0o755 });
+  await engine.render(old, { video: file, grade: null, look: 'none' }, measurements, { out: path.join(dir, 'out.mov'), ffprobe: FFPROBE });
+  const asked = fs.readFileSync(log, 'utf8').trim().split('\n');
+  assert.equal(asked.length, 2, asked.join('\n'));
+  assert.match(asked[0], /-vsync 0 .*-write_tmcd 0 /);
+  assert.match(asked[1], /-map 0 -c copy -timecode 10:00:00:00 /);
+  assert.deepEqual(fs.readdirSync(dir), ['out.mov']);
 });

@@ -29,7 +29,8 @@ const plan = require('./plan.js');
 const switches = require('./switches.js');
 const engine = require('./engine.cjs');
 const binaries = require('./kit/binaries.cjs');
-const { scan, resultsFolder, resultDir, VERSION: KIT_VERSION } = require('./kit/scan.cjs');
+const { oneOf, samePath, switchOn } = require('./kit/options.cjs');
+const { scan, resultsFolder, resultDir, VIDEO, VERSION: KIT_VERSION } = require('./kit/scan.cjs');
 
 // ffmpeg and the built-in LUT are looked for by the kit's one lookup, from this
 // tool's own folder. The built-in LUT has to sit outside the asar in a packaged
@@ -44,11 +45,6 @@ const VERSION = PKG.version;
 // once and then again is not graded on top of itself.
 const RESULTS_WORD = 'graded';
 const OURS = /-graded( \d+)?$/i;
-
-// mac and windows treat two names differing only by case as the same file, so
-// the overwrite guard has to as well or it will wave through CLIP.MP4 as a
-// place to write over clip.mp4.
-const CASE_BLIND = process.platform === 'darwin' || process.platform === 'win32';
 
 /* --- reading what plan.js offers --------------------------------------- */
 
@@ -123,10 +119,6 @@ const EXIT = [
   { code: 143, meaning: 'Stopped by a terminate signal. Part files removed.' },
 ];
 
-// The extensions the window's picker offers. Anything ffmpeg reads as a video
-// is accepted; these are the ones a chain can expect to work.
-const VIDEO_EXTENSIONS = ['.mp4', '.mov', '.m4v', '.mkv', '.webm', '.avi', '.mpg', '.mpeg', '.wmv', '.flv'];
-
 /* --- parsing ----------------------------------------------------------- */
 
 class UsageError extends Error {
@@ -148,12 +140,6 @@ function parseSlider(name, text) {
 function megabytes(bytes) {
   const mb = bytes / 1e6;
   return mb >= 10 ? `${Math.round(mb)} MB` : `${mb.toFixed(1)} MB`;
-}
-
-function oneOf(what, value, allowed) {
-  const found = allowed.find((a) => a.toLowerCase() === String(value).toLowerCase());
-  if (!found) throw new UsageError(`${what} ${value}: pick one of ${allowed.join(', ')}.`);
-  return found;
 }
 
 /*
@@ -223,19 +209,22 @@ function parseArgs(argv) {
       return next;
     };
 
+    const on = () => switchOn(flag, inline, UsageError);
     switch (flag) {
-      case '--dry-run': parsed.dryRun = true; break;
-      case '--json': parsed.json = true; break;
-      case '--progress': parsed.progress = true; break;
-      case '--quiet': parsed.quiet = true; break;
-      case '--auto': parsed.auto = true; break;
-      case '--lossless': parsed.lossless = true; break;
-      case '--full-grain': parsed.fullGrain = true; break;
-      case '--cast': parsed.cast = oneOf('--cast', value(), plan.CAST_STRENGTHS); break;
-      case '--beside': parsed.beside = true; break;
+      case '--dry-run': parsed.dryRun = on(); break;
+      case '--json': parsed.json = on(); break;
+      case '--progress': parsed.progress = on(); break;
+      case '--quiet': parsed.quiet = on(); break;
+      case '--auto': parsed.auto = on(); break;
+      case '--lossless': parsed.lossless = on(); break;
+      case '--full-grain': parsed.fullGrain = on(); break;
+      // Answered before this is reached, so here only to be read as switched off.
+      case '--help': case '--version': case '--describe': on(); break;
+      case '--cast': parsed.cast = oneOf('--cast', value(), plan.CAST_STRENGTHS, UsageError); break;
+      case '--beside': parsed.beside = on(); break;
       case '--lut': parsed.lut = resolveLut(nonEmpty(value())); break;
-      case '--look': parsed.look = oneOf('--look', value(), LOOKS); break;
-      case '--format': parsed.format = oneOf('--format', value(), FORMATS); break;
+      case '--look': parsed.look = oneOf('--look', value(), LOOKS, UsageError); break;
+      case '--format': parsed.format = oneOf('--format', value(), FORMATS, UsageError); break;
       case '-o': case '--output': parsed.output = nonEmpty(value()); break;
 
       default: {
@@ -279,12 +268,6 @@ function buildJob(parsed, measurements) {
 }
 
 /* --- refusing to clobber ------------------------------------------------ */
-
-function samePath(a, b) {
-  const left = path.resolve(a);
-  const right = path.resolve(b);
-  return CASE_BLIND ? left.toLowerCase() === right.toLowerCase() : left === right;
-}
 
 /*
  * The third of the three places this is enforced: plan.js decides the name,
@@ -541,7 +524,7 @@ function describe() {
     network: false,
     accepts: {
       mediaTypes: ['video/*'],
-      extensions: VIDEO_EXTENSIONS,
+      extensions: VIDEO,
       note: 'any file ffmpeg reads as a video; a still picture, a file with no picture and a file ffmpeg cannot read are refused with exit 1',
       lut: { mediaTypes: ['application/x-cube'], extensions: ['.cube'] },
     },
@@ -558,7 +541,7 @@ function describe() {
       fields: {
         input: 'path', output: 'path', bytes: 'integer', format: 'string', look: 'string', lut: 'path|null',
         lossless: 'boolean', fullGrain: 'boolean', maxBytes: 'integer|null', grade: 'object', width: 'integer', height: 'integer', duration: 'number',
-        soundReencoded: 'boolean', soundNote: 'string|null',
+        soundReencoded: 'boolean', soundNote: 'string|null', lengthNote: 'string|null',
         dryRun: 'boolean', job: 'object', measurements: 'object', coefficients: 'object',
         lookCoefficients: 'object', maxBitrateKbps: 'integer|null', filter: 'string', command: 'array', problems: 'array',
       },
@@ -610,13 +593,21 @@ const ctl = engine.control();
 let rendering = false;
 let stoppedWith = 0;
 let quietRun = false;
+// What a run of several has finished, and where: a stop says so.
+const savedIn = [];
+function stoppedSentence() {
+  if (!savedIn.length) return 'Stopped. Nothing was written.';
+  const n = savedIn.length;
+  return `Stopped. ${n} ${n === 1 ? 'file was' : 'files were'} saved in ${[...new Set(savedIn)].join(', ')}.`;
+}
 for (const [sig, code] of [['SIGHUP', 129], ['SIGINT', 130], ['SIGTERM', 143]]) {
   process.on(sig, () => {
     stoppedWith = code;
     if (rendering) { ctl.cancel(); return; }
     if (emptyIfStopped) removeIfEmpty(emptyIfStopped);
-    if (!quietRun) process.stderr.write('Stopped. Nothing was written.\n');
-    report.error('stopped', 'Stopped. Nothing was written.');
+    const said = stoppedSentence();
+    if (!quietRun) process.stderr.write(`${said}\n`);
+    report.error('stopped', said);
     report.done(code);
     finish(code);
   });
@@ -626,11 +617,18 @@ async function main(argv) {
   // Answered before anything else is looked at: a bad option beside them still
   // gets an answer, no file is opened and nothing is spawned.
   const options = argv.includes('--') ? argv.slice(0, argv.indexOf('--')) : argv;
-  if (options.includes('-h') || options.includes('--help')) { process.stdout.write(usage() + '\n'); return 0; }
-  if (options.includes('-V') || options.includes('--version')) { process.stdout.write(VERSION + '\n'); return 0; }
-  if (options.includes('--describe')) { process.stdout.write(JSON.stringify(describe(), null, 2) + '\n'); return 0; }
+  // A switch can be written with a value, and the last one written counts, as
+  // in parseArgs; a value that is neither on nor off is refused there.
+  const switched = (flag) => {
+    const last = options.filter((a) => a === flag || a.startsWith(`${flag}=`)).pop();
+    if (last === undefined) return false;
+    try { return switchOn(flag, last === flag ? null : last.slice(flag.length + 1)); } catch { return false; }
+  };
+  if (options.includes('-h') || switched('--help')) { process.stdout.write(usage() + '\n'); return 0; }
+  if (options.includes('-V') || switched('--version')) { process.stdout.write(VERSION + '\n'); return 0; }
+  if (switched('--describe')) { process.stdout.write(JSON.stringify(describe(), null, 2) + '\n'); return 0; }
 
-  report.on = options.includes('--json');
+  report.on = switched('--json');
   const parsed = parseArgs(argv);
   quietRun = parsed.quiet;
   const note = (text) => { if (!parsed.quiet) process.stderr.write(`Note: ${text}\n`); };
@@ -657,7 +655,7 @@ async function main(argv) {
   let found = null;
   if (many) {
     if (parsed.output) throw new UsageError('-o names one file, so it cannot be used with several videos or a folder. Leave it out, or use --beside.');
-    found = await scan(parsed.inputs, { extensions: VIDEO_EXTENSIONS, ours: OURS, word: RESULTS_WORD });
+    found = await scan(parsed.inputs, { extensions: VIDEO, ours: OURS, word: RESULTS_WORD });
     if (!found.files.length) throw new UsageError(`There are no videos in ${parsed.inputs.length === 1 ? parsed.inputs[0] : 'those folders'}.`);
   } else {
     // Absolute, so ffmpeg cannot read a relative name like "10:30.mp4" as a
@@ -814,16 +812,21 @@ async function gradeOne(parsed, { ffmpeg, ffprobe, note }) {
   };
 
   let soundReencoded = false;
+  let lengthNote = null;
   rendering = true;
   try {
     const done = await engine.render(ffmpeg, job, measurements, { out, ctl, ...render, ffprobe }, onProgress);
     soundReencoded = Boolean(done && done.soundReencoded);
     if (soundReencoded) note(SOUND_REENCODED);
+    // That the result could not be checked for being complete, as the window says.
+    lengthNote = done.note || null;
+    if (lengthNote) note(lengthNote);
   } catch (err) {
     if (shown) process.stderr.write('\r\x1b[K');
     if (err && err.cancelled) {
-      if (!parsed.quiet) process.stderr.write('Cancelled. Nothing was written.\n');
-      report.error('stopped', 'Cancelled. Nothing was written.');
+      const said = stoppedSentence();
+      if (!parsed.quiet) process.stderr.write(`${said}\n`);
+      report.error('stopped', said);
       return stoppedWith || 130;
     }
     throw Object.assign(err, { code: err.partial ? 'not-moved' : 'encode-failed' });
@@ -834,7 +837,7 @@ async function gradeOne(parsed, { ffmpeg, ffprobe, note }) {
 
   // --quiet and --json drop or bypass the note, so the result says it too.
   const soundNote = soundReencoded ? `${SOUND_REENCODED[0].toUpperCase()}${SOUND_REENCODED.slice(1)}` : null;
-  report.result({ ok: true, ...common, bytes: fs.statSync(out).size, soundReencoded, soundNote });
+  report.result({ ok: true, ...common, bytes: fs.statSync(out).size, soundReencoded, soundNote, lengthNote });
   if (!parsed.quiet) process.stderr.write(`Wrote ${out}\n`);
   // The path on stdout, so this can be piped into whatever comes next. Under
   // --json the result line carries it instead, and stdout is JSON only.
@@ -888,6 +891,7 @@ async function gradeMany(parsed, found, bins) {
       if (code !== 0) { if (target) removeIfEmpty([dir, target]); return code; }
       graded++;
       if (target) folders.add(target);
+      if (!parsed.dryRun) savedIn.push(target || dir);
     } catch (err) {
       if (target) removeIfEmpty([dir, target]);
       emptyIfStopped = null;

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
+# PonderDev kit 1.9.0, built from kit/src. Do not edit: run bin/kit-sync.
 #
-# Builds build/icon.icns from the iconset that scripts/icons.cjs rendered.
+# Builds build/icon.icns from the iconset that scripts/kit/icons.cjs rendered.
 #
 # electron-builder can convert a single PNG to .icns on its own, but it
 # flattened the alpha channel on the 16x16 and 32x32 entries, which turned the
@@ -9,15 +10,15 @@
 # machine. Handing macOS's own iconutil a finished iconset takes the guesswork
 # out of it.
 #
-#   ./scripts/make-icns.sh
+#   ./scripts/kit/make-icns.sh
 
 set -euo pipefail
-cd "$(dirname "${BASH_SOURCE[0]}")/.."
+cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
 SET=build/icon.iconset
 OUT=build/icon.icns
 
-[ -d "$SET" ] || { echo "missing $SET, run: node scripts/make-icon.mjs && electron scripts/icons.cjs" >&2; exit 1; }
+[ -d "$SET" ] || { echo "missing $SET, run: npm run icon:svg && npm run icon:raster" >&2; exit 1; }
 
 iconutil --convert icns "$SET" --output "$OUT"
 

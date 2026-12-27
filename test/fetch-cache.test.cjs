@@ -51,7 +51,7 @@ function sandbox() {
 }
 
 let mod;
-const load = async () => (mod ||= await import('../scripts/fetch-cache.mjs'));
+const load = async () => (mod ||= await import('../scripts/kit/fetch-cache.mjs'));
 
 test('a 429 is retried and then succeeds, with growing waits', async () => {
   const { download } = await load();

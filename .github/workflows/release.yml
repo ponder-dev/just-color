@@ -70,12 +70,12 @@ jobs:
             window: xvfb-run --auto-servernum npx electron --no-sandbox test/window.test.cjs
             # Same two reasons as the window test: no display, no setuid sandbox.
             # Linux packs build/icon.png, so it needs the raster and not the icns.
-            icon: npm run icon:svg && xvfb-run --auto-servernum npx electron --no-sandbox scripts/icons.cjs
+            icon: npm run icon:svg && xvfb-run --auto-servernum npx electron --no-sandbox scripts/kit/icons.cjs
           - os: windows-latest
             name: windows
             fetch: --win
             build: npm run dist:win
-            # The npm scripts go through scripts/electron.cjs rather than
+            # The npm scripts go through scripts/kit/electron.cjs rather than
             # "env -u", so the same ones work on Windows.
             window: npm run test:window
             icon: npm run icon:svg && npm run icon:raster
@@ -114,7 +114,7 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: vendor/ffmpeg
-          key: ffmpeg-${{ matrix.name }}-${{ hashFiles('scripts/fetch-ffmpeg.mjs') }}
+          key: ffmpeg-${{ matrix.name }}-${{ hashFiles('scripts/kit/fetch-ffmpeg.mjs') }}
 
       - name: Fetch ffmpeg for this platform
         run: npm run fetch-ffmpeg -- ${{ matrix.fetch }}
@@ -136,7 +136,7 @@ jobs:
       # edited and nothing is committed that a build can produce. A failure here
       # stops the run rather than packaging with electron-builder's default icon,
       # which is the silent version of this failure and the one that ships.
-      # scripts/make-icns.sh sizes the iconset with ImageMagick, which the
+      # scripts/kit/make-icns.sh sizes the iconset with ImageMagick, which the
       # Mac runner does not have.
       - name: ImageMagick, for the Mac icon
         if: runner.os == 'macOS'
@@ -241,13 +241,13 @@ jobs:
       # The repo's package is the desktop app's; npm gets the command line
       # under the PonderDev scope, with nothing it does not need.
       # Its one postinstall stays: it links the tool's agent skill on a global
-      # install (scripts/link-skill.cjs). No skill, no release.
+      # install (scripts/kit/link-skill.cjs). No skill, no release.
       - name: Shape the package for npm
         run: |
           npm pkg set name=@ponderdev/justcolor
           npm pkg delete private devDependencies
           # Read with node, not npm pkg get: npm 12 prints that without quotes.
-          test "$(node -p "require('./package.json').scripts.postinstall")" = 'node scripts/link-skill.cjs'
+          test "$(node -p "require('./package.json').scripts.postinstall")" = 'node scripts/kit/link-skill.cjs'
           node src/cli.cjs --version
           npm pack --dry-run 2>&1 | tee pack.txt
           grep -q 'agents/skills/justcolor/SKILL.md' pack.txt

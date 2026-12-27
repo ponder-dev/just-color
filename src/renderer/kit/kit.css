@@ -1,4 +1,4 @@
-/* PonderDev kit 1.5.2, built from kit/src. Do not edit: run bin/kit-sync. */
+/* PonderDev kit 1.9.0, built from kit/src. Do not edit: run bin/kit-sync. */
 /* --- tokens.css --- */
 /* kit tokens: every value a Just tool may use. A tool's own CSS uses these
  * through var(--...) and never a colour, font or radius of its own; the kit
@@ -168,7 +168,8 @@ body.k-doc a { color: var(--accent); }
  * 2026-11-18): the tool's name and line, one centred drop zone with the tool's
  * icon, one sentence, one button, and one line of what it takes. Nothing else
  * until a file is in; then the zone gives way to the file row and anything
- * marked .after-file comes in. */
+ * marked .after-file comes in. A tool with more lines to fit on a short window
+ * sets --zone-top and --zone-foot on .k-start: the room inside the zone. */
 /* One fixed block, the same size, spacing and place in every tool, centred as
    a whole in whatever window the tool has (decided 2026-11-19). The studio
    layout only appears once a file is in. */
@@ -178,7 +179,7 @@ body.k-doc a { color: var(--accent); }
 .k-start-head .sub { margin: 0; }
 .k-start-head .k-version { margin-left: var(--space-2); font-size: var(--size-xs); font-weight: 400; color: var(--muted); opacity: .7; font-variant-numeric: tabular-nums; vertical-align: middle; }
 .k-zone {
-  margin: var(--space-6) 0 0; padding: 56px 28px 44px; min-height: 300px;
+  margin: var(--space-6) 0 0; padding: var(--zone-top, 56px) 28px var(--zone-foot, 44px); min-height: 300px;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   text-align: center;
   border: 2px dashed var(--line); border-radius: var(--radius-lg); background: var(--panel);
@@ -223,10 +224,11 @@ body.k-doc a { color: var(--accent); }
 /* --- parts/settings.css --- */
 /* kit part: the settings section and its fields. A section may carry a small
  * capitals header ("WHOLE VIDEO", "THIS CLIP"), as Just Cut has. Fields are
- * divided by the panel's own line; the last loses its divider. */
+ * divided by the panel's own line; the last loses its divider. A panel that is
+ * short of height sets --field-gap on itself: the room above and below each field. */
 .k-section { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 6px var(--space-5); margin-bottom: 18px; }
 .k-cap { margin: 14px 0 -6px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
-.k-field { padding: var(--space-4) 0; border-bottom: 1px solid var(--line); }
+.k-field { padding: var(--field-gap, var(--space-4)) 0; border-bottom: 1px solid var(--line); }
 .k-field:last-child { border-bottom: none; }
 .k-field > label, .k-label { display: flex; align-items: center; gap: var(--space-2); font-weight: var(--weight-strong); margin-bottom: 9px; }
 /* a checkbox reads the same wherever it sits */
@@ -245,116 +247,19 @@ select:focus, .k-input:focus { outline: none; border-color: var(--accent); }
 input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 4px; border-radius: var(--radius-pill); background: var(--panel-2); cursor: pointer; }
 input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--accent); border: 0; }
 input[type=range]:hover::-webkit-slider-thumb { background: var(--accent-hot); }
-.k-range-ends { display: flex; justify-content: space-between; color: var(--muted); font-size: var(--size-sm); margin-top: 6px; }
 
-/* two thumbs on one track: a span of time, a band of levels */
-.k-range2 { position: relative; height: 18px; }
-.k-range2 input[type=range] { position: absolute; inset: 7px 0 auto 0; pointer-events: none; background: transparent; }
-.k-range2 input[type=range]::-webkit-slider-thumb { pointer-events: auto; }
-.k-range2-track { position: absolute; left: 0; right: 0; top: 7px; height: 4px; border-radius: var(--radius-pill); background: var(--panel-2); }
-.k-range2-fill { position: absolute; top: 0; bottom: 0; background: var(--accent); border-radius: var(--radius-pill); left: var(--from, 0%); right: calc(100% - var(--to, 100%)); }
-
-/* checkbox and toggle */
+/* checkbox */
 .k-check { display: flex; align-items: center; gap: 10px; margin: 10px 0 0; cursor: pointer; }
 .k-check input { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
-.k-toggle { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); cursor: pointer; }
-.k-toggle input { appearance: none; -webkit-appearance: none; width: 36px; height: 20px; border-radius: var(--radius-pill); background: var(--panel-2); border: 1px solid var(--line); position: relative; cursor: pointer; transition: background var(--quick); flex: none; margin: 0; }
-.k-toggle input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--muted); transition: transform var(--move) var(--ease), background var(--quick); }
-.k-toggle input:checked { background: var(--accent); border-color: var(--accent); }
-.k-toggle input:checked::after { transform: translateX(16px); background: var(--on-accent); }
 
-/* segmented: two to four choices, one on */
-.k-seg { display: inline-flex; gap: var(--space-1); background: var(--panel-2); border-radius: 10px; padding: var(--space-1); }
-.k-seg button { font: inherit; font-weight: 600; font-size: var(--size-md); padding: 6px 14px; border-radius: 8px; border: 0; background: transparent; color: var(--muted); cursor: pointer; }
-.k-seg button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
-
-/* swatches: picked colours, with a custom one last */
-.k-swatches { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.k-swatch { width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--line); background: var(--swatch, var(--panel-2)); cursor: pointer; padding: 0; }
-.k-swatch[aria-pressed="true"] { border-color: var(--text); box-shadow: 0 0 0 2px var(--accent); }
-.k-swatch-custom { position: relative; overflow: hidden; }
-.k-swatch-custom input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
-
-/* --- parts/controls.css --- */
-/* kit part: the rest of the field types (kit/INVENTORY.md). */
-
-/* chips: one choice of several, wrapping (Caption's presets and sources, Cut's speeds) */
-.k-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.k-chips button { font: inherit; font-size: var(--size-md); padding: 5px 12px; border-radius: var(--radius-pill); border: 1px solid var(--line); background: var(--panel-2); color: var(--text); cursor: pointer; }
-.k-chips button:hover { border-color: var(--accent); }
-.k-chips button[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 18%, var(--panel-2)); border-color: var(--accent); color: var(--text); }
-
-/* bipolar: a slider around zero, a signed pill, double-click puts it back (Color) */
-.k-bipolar { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: var(--space-3); }
-.k-bipolar input[type=range] { background: linear-gradient(to right, var(--panel-2) 0 calc(50% - 1px), var(--muted) calc(50% - 1px) calc(50% + 1px), var(--panel-2) calc(50% + 1px)); }
-.k-bipolar .pill { min-width: 44px; text-align: center; font-variant-numeric: tabular-nums; }
-
-/* grouped numbers with their labels above (Sound's Comes in at, Fade in, Fade out) */
-.k-numbers { display: flex; flex-wrap: wrap; gap: var(--space-4); }
-.k-numbers label { display: flex; flex-direction: column; gap: 6px; font-size: var(--size-sm); color: var(--muted); }
-
-/* a checkbox that shows its group (Sound's music, Caption's sources) */
-.k-reveal > .k-reveal-body { display: none; margin: var(--space-3) 0 0 26px; padding-left: var(--space-3); border-left: 2px solid var(--line); }
-.k-reveal.open > .k-reveal-body { display: block; animation: k-rise var(--rise) var(--ease) both; }
-
-/* the 3x3 position grid (Caption's placement) */
-.k-grid9 { display: grid; grid-template-columns: repeat(3, 36px); gap: 6px; }
-.k-grid9 button { width: 36px; height: 26px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel-2); cursor: pointer; padding: 0; }
-.k-grid9 button:hover { border-color: var(--accent); }
-.k-grid9 button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); }
-
-/* where the result goes: a path and a way to change it */
-.k-dest { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
-.k-dest-path { flex: 1; min-width: 0; color: var(--muted); font-family: var(--font-mono); font-size: var(--size-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; user-select: text; }
-
-/* collapsed settings, opened with a word */
-.k-more { margin-top: var(--space-3); font-size: var(--size-md); color: var(--muted); }
-.k-more > summary { cursor: pointer; width: max-content; list-style: none; display: flex; align-items: center; gap: 6px; }
-.k-more > summary::-webkit-details-marker { display: none; }
-.k-more > summary:hover { color: var(--text); }
-.k-more[open] > summary .k-icon { transform: rotate(90deg); }
-.k-more > summary .k-icon { transition: transform var(--move) var(--ease); width: 14px; height: 14px; }
-
-/* a question asked once, inline (the Tool Belt's first run) */
-.k-ask { padding: var(--space-4) 18px; border-radius: var(--radius); background: var(--panel); border: 1px solid var(--line); border-left: var(--edge) solid var(--accent); }
-.k-ask p { margin: 0 0 var(--space-3); }
-
-/* --- parts/list.css --- */
-/* kit part: the list every collection uses: a run's queue, Overlay's layers,
- * Clipboard's history, the Tool Belt's chain, Zip's contents. One row style:
- * an optional handle, a picture or icon, a name, a note, and actions at the end. */
-.k-list { list-style: none; margin: 0; padding: var(--space-1) 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
-.k-list:empty { display: none; }
-.k-row { display: flex; align-items: center; gap: 10px; padding: var(--space-2) 14px; min-height: 40px; }
-.k-row + .k-row { border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
-.k-row[aria-selected="true"] { background: color-mix(in srgb, var(--accent) 12%, transparent); }
-.k-row .k-handle { color: var(--muted); cursor: grab; flex: none; }
-.k-row .k-thumb { width: 40px; height: 28px; border-radius: 6px; object-fit: cover; background: var(--panel-2); flex: none; }
-.k-row > .k-icon { color: var(--muted); flex: none; }
-.k-row-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.k-row-note { color: var(--muted); font-size: var(--size-sm); flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.k-row-actions { display: flex; gap: var(--space-1); flex: none; }
-.k-row-actions .btn { padding: 4px 6px; min-width: 28px; }
-/* the chain: rows joined by a line, for steps that follow one another */
-.k-list.k-chain .k-row + .k-row { border-top: 0; }
-.k-list.k-chain .k-row { position: relative; }
-/* the line joins the rows' icons: 14px of padding plus half a 20px icon, or past a handle */
-.k-list.k-chain .k-row { --chain-x: 23px; }
-.k-list.k-chain .k-row:has(.k-handle) { --chain-x: 53px; }
-.k-list.k-chain .k-row + .k-row::before { content: ""; position: absolute; left: var(--chain-x); top: -6px; height: 12px; border-left: 2px solid var(--line); }
-
-/* --- parts/collections.css --- */
-/* kit part: tiles, cards and notes (kit/INVENTORY.md). */
-
-/* picture tiles: Cut's tray, Overlay's layers as tiles, the asset library */
+/* --- parts/tiles-base.css --- */
+/* kit part: picture tiles: Cut's tray, Overlay's layers as tiles, the asset library */
 .k-tiles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
 .k-tiles:empty { display: none; }
 .k-tile { position: relative; min-width: 0; border-radius: var(--radius-sm); cursor: grab; }
 .k-tile-pic { position: relative; aspect-ratio: 16 / 9; border-radius: var(--radius-sm); overflow: hidden; background: var(--panel-2); display: grid; place-items: center; border: 1px solid var(--line); color: var(--muted); }
 .k-tile-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .k-tile-badge { position: absolute; right: 5px; bottom: 5px; padding: 1px 6px; border-radius: 6px; font-size: 11px; font-variant-numeric: tabular-nums; background: color-mix(in srgb, var(--bg) 78%, transparent); color: var(--text); }
-.k-tile-name { margin: 6px 0 0; font-size: var(--size-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.k-tile-sub { margin: 0; font-size: 11px; color: var(--muted); }
 .k-tile-actions { position: absolute; top: 5px; right: 5px; display: none; gap: 4px; }
 .k-tile:hover .k-tile-actions, .k-tile:focus-within .k-tile-actions { display: flex; }
 .k-tile-actions .btn { padding: 3px; min-width: 24px; background: color-mix(in srgb, var(--bg) 80%, transparent); }
@@ -363,24 +268,12 @@ input[type=range]:hover::-webkit-slider-thumb { background: var(--accent-hot); }
 @keyframes k-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .k-tile.pending .k-tile-pic::after { animation-duration: 2.4s; } }
 
-/* cards: a thing with a status and actions (the Tool Belt's tools and workflows) */
-.k-card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--space-4) 18px; margin-bottom: var(--space-3); }
-.k-card.over { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--panel)); }
-.k-card-head { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
-.k-card-head h3 { margin-right: var(--space-1); }
-.k-card-body { margin: 6px 0 0; color: var(--muted); font-size: var(--size-md); }
-.k-card-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
+/* --- parts/small.css --- */
+/* kit part: a pill that is good, hot or bad, and a key to press */
 .pill.good { color: var(--good); background: color-mix(in srgb, var(--good) 14%, var(--panel-2)); }
 .pill.hot { color: var(--accent-hot); background: color-mix(in srgb, var(--accent) 16%, var(--panel-2)); }
 .pill.bad { color: var(--bad); background: color-mix(in srgb, var(--bad) 14%, var(--panel-2)); }
-
-/* notes with levels: worth knowing, a warning, a problem */
-.k-notes { list-style: none; margin: var(--space-3) 0 0; padding: 0; display: grid; gap: 6px; }
-.k-notes li { display: flex; gap: var(--space-2); align-items: flex-start; font-size: var(--size-md); color: var(--muted); }
-.k-notes li .k-icon { width: 16px; height: 16px; margin-top: 2px; }
-.k-notes li.warn { color: var(--text); }
-.k-notes li.warn .k-icon { color: var(--accent-hot); }
-.k-notes li.bad { color: var(--bad); }
+kbd { font-family: var(--font-mono); font-size: var(--size-sm); padding: 1px 6px; border-radius: 5px; border: 1px solid var(--line); background: var(--panel-2); }
 
 /* --- parts/tiles.css --- */
 /* kit part: picture tiles, for every studio tool's tray or list of items
@@ -458,21 +351,8 @@ input[type=range]:hover::-webkit-slider-thumb { background: var(--accent-hot); }
 .k-tile-actions { position: absolute; top: 5px; right: 5px; display: flex; gap: var(--space-1); opacity: 0; transition: opacity var(--quick, .12s); }
 .k-tile:hover .k-tile-actions, .k-tile:focus-within .k-tile-actions { opacity: 1; }
 
-/* --- parts/overlays.css --- */
-/* kit part: dialogs, menus and tabs (kit/INVENTORY.md). */
-
-/* dialogs on <dialog>, opened with showModal(): confirm, confirm with "don't ask again", keys */
-.k-dialog { border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); color: var(--text); padding: var(--space-5) var(--space-6); max-width: 440px; box-shadow: 0 24px 60px color-mix(in srgb, var(--bg) 70%, black); }
-.k-dialog::backdrop { background: color-mix(in srgb, var(--bg) 60%, transparent); }
-.k-dialog h2 { margin: 0 0 var(--space-2); font-size: var(--size-lg); }
-.k-dialog p { margin: 0 0 var(--space-3); color: var(--muted); }
-.k-dialog-actions { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-4); }
-.k-keys { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-2) var(--space-4); margin: var(--space-4) 0 0; font-size: var(--size-md); }
-.k-keys dt { font-weight: var(--weight-strong); }
-.k-keys dd { margin: 0; color: var(--muted); }
-kbd { font-family: var(--font-mono); font-size: var(--size-sm); padding: 1px 6px; border-radius: 5px; border: 1px solid var(--line); background: var(--panel-2); }
-
-/* a popup menu anchored to a control (Cut's joins) */
+/* --- parts/menu.css --- */
+/* kit part: a popup menu anchored to a control (Cut's joins) */
 .k-menu { position: fixed; z-index: 60; min-width: 180px; padding: var(--space-1); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 14px 40px color-mix(in srgb, var(--bg) 70%, black); left: var(--x, 0); top: var(--y, 0); }
 .k-menu[hidden] { display: none; }
 .k-menu button { display: flex; align-items: center; gap: var(--space-2); width: 100%; font: inherit; text-align: left; padding: 8px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--text); cursor: pointer; }
@@ -484,7 +364,8 @@ kbd { font-family: var(--font-mono); font-size: var(--size-sm); padding: 1px 6px
 .k-menu .k-menu-action { color: var(--muted); font-size: var(--size-xs); border-top: 1px solid var(--line); border-radius: 0 0 8px 8px; margin-top: var(--space-1); }
 .k-menu [role="menuitemradio"] + .k-menu-action ~ .k-menu-action { border-top: 0; margin-top: 0; }
 
-/* tabs (the Tool Belt) */
+/* --- parts/tabs.css --- */
+/* kit part: tabs (the Tool Belt) */
 .k-tabs { display: flex; gap: var(--space-1); border-bottom: 1px solid var(--line); margin: var(--space-4) 0; }
 .k-tabs button { font: inherit; font-weight: var(--weight-strong); padding: 8px 14px; border: 0; background: transparent; color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; display: flex; align-items: center; gap: 6px; }
 .k-tabs button:hover { color: var(--text); }
@@ -650,50 +531,6 @@ li[data-q="failed"] .k-q-note { color: var(--bad); }
 .k-footer-lang[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
 .k-footer .k-footer-lang[aria-disabled="true"]:hover { color: var(--muted); background: none; border-color: var(--line); }
 
-/* --- parts/family.css --- */
-/* kit part: a family hint: one quiet line pointing to a sibling tool. */
-.k-hint { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: var(--space-3) 0 0; font-size: var(--size-sm); color: var(--muted); }
-.k-hint[hidden] { display: none; }
-.k-hint svg { width: 16px; height: 16px; flex: none; }
-.k-hint-go { font-weight: var(--weight-strong); }
-
-/* --- layouts/utility.css --- */
-/* kit layout: utility, for the one-step tools (Fits, JPEG, Zip, Clipboard and
- * the like). Every utility tool has the same window width and one column:
- * the start screen, then the settings, then one full-width main button at the
- * bottom, with the estimate just above it before a run and the progress, the
- * queue and the done card just under it (decided 2026-11-18). */
-.k-utility { max-width: var(--column); margin: 0 auto; min-height: 100%; display: flex; flex-direction: column; }
-.k-utility > .k-start { flex: 1; }   /* the start block centres in the window */
-.k-utility > .k-start.landed { flex: none; }   /* once a file is in, what follows sits right under it */
-.k-utility .k-section { margin-top: 0; }
-.k-utility .k-action { margin-top: var(--space-1); }
-/* In a short window (a 1366x768 laptop, an 800x600 screen) the settings run
-   past the fold, and the main button with them, so a first-time user sees no
-   way on. The button stays in view at the foot of the window while there is
-   more above it, on a band of the page's own background (decided 2026-11-20).
-   The band shows only while the button is stuck, content scrolling under it
-   (kit 1.4.1): painted at all times it dimmed the line above the button and
-   covered the top of the result card in a window tall enough for everything.
-   The button is its own scroll-state container; the band is its ::before, so
-   it can answer @container scroll-state(stuck: bottom).
-   Once a run starts, the tool scrolls the run part into view under it. */
-.k-utility .k-action {
-  position: sticky; bottom: var(--space-3); z-index: 2;
-  container-type: scroll-state;
-}
-.k-utility .k-action::before {
-  content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
-}
-@container scroll-state(stuck: bottom) {
-  .k-utility .k-action::before {
-    box-shadow: 0 var(--space-3) 0 var(--space-3) var(--bg), 0 calc(-1 * var(--space-4)) var(--space-4) var(--space-1) var(--bg);
-  }
-}
-.k-utility .k-note { margin: 14px 0 var(--space-2); }
-/* the Tool Belt: a manager with cards and tabs takes a wider column, same layout */
-.k-utility.k-wide { max-width: 860px; }
-
 /* --- layouts/studio.css --- */
 /* kit layout: studio, for the video tools that are each one piece of an
  * editing studio (Cut, Color, Overlay, Caption, Review). Just Cut's editor is
@@ -792,9 +629,6 @@ li[data-q="failed"] .k-q-note { color: var(--bad); }
 }
 .k-timeline-head h3 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .k-timeline-tools { display: flex; align-items: center; gap: 10px; flex: none; }
-.k-history { display: flex; gap: var(--space-1); }
-.k-zoom { display: flex; align-items: center; gap: var(--space-2); color: var(--muted); font-size: var(--size-sm); }
-.k-zoom input[type=range] { width: 96px; flex: none; }
 
 /* The track: one box for whatever runs along the video. It takes the height
    left in the column and scrolls inside itself; contain keeps its contents

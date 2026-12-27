@@ -1,9 +1,9 @@
-#!/usr/bin/env node
+/* PonderDev kit 1.9.0, built from kit/src. Do not edit: run bin/kit-sync. */
 'use strict';
 // Links this tool's agent skill into the folders AI assistants read skills
 // from, when the command line is installed globally with npm, so the skill
-// always matches the installed version (decided 2026-11-15: every Just tool ships
-// its own skill; 2026-11-16: link it for Claude and for the shared folder).
+// always matches the installed version (decided 2026-11-15: every Just tool
+// ships its own skill; 2026-11-16: link it for Claude and for the shared folder).
 //
 // Two places, each with the same rules:
 //
@@ -11,13 +11,15 @@
 //     when that folder exists.
 //   - The shared folder most other assistants read (Codex, Gemini CLI,
 //     Copilot, Cursor, OpenCode, Amp, Goose): ~/.agents/skills/<tool>, when
-//     ~/.agents exists or one of those assistants is set up here.
+//     ~/.agents exists or one of those assistants is set up here. If only the
+//     assistant is there, ~/.agents/skills is made for the link.
 //
 // npm runs this as the package's postinstall. It does nothing unless the
 // install is global (npm install -g), never in a project's node_modules or a
 // checkout of this repo. In each place it links only when nothing is there or
 // the link is one an earlier npm install of this tool left (an older Node,
-// say); a folder, a file, or a link to anywhere else is left exactly as it is.
+// say, or one whose package has since been uninstalled); a folder, a file, or
+// a link to anywhere else is left exactly as it is, even a broken one.
 //
 // The link points into the installed package, so updating the package updates
 // the skill with no further step. It never fails the install: npm install
@@ -44,11 +46,11 @@ function places(home) {
 function main() {
   if (process.env.npm_config_global !== 'true') return;
 
-  const pkg = require('../package.json');
+  const pkg = require('../../package.json');
   const id = Object.keys(pkg.bin || {})[0];
   if (!id) return;
 
-  const source = path.resolve(__dirname, '..', 'agents', 'skills', id);
+  const source = path.resolve(__dirname, '..', '..', 'agents', 'skills', id);
   if (!fs.existsSync(path.join(source, 'SKILL.md'))) return;
 
   for (const skills of places(os.homedir())) {
@@ -71,7 +73,10 @@ function link(source, skills, id) {
   if (st) {
     const old = path.resolve(skills, fs.readlinkSync(dest));
     if (old === source) return;
-    if (fs.existsSync(old) && !isOurs(old, id)) {
+    // A link of the person's own stays, even one whose folder has moved or is
+    // not mounted right now. Only a link an earlier install of this tool left
+    // (which can dangle once that install is gone) is replaced.
+    if (!isOurs(old, id)) {
       say(`${id}: ${dest} links to ${old}, so it was left alone.`);
       return;
     }

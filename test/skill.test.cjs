@@ -13,7 +13,7 @@ const root = path.resolve(__dirname, '..');
 const pkg = require('../package.json');
 const id = Object.keys(pkg.bin)[0];
 const skillDir = path.join(root, 'agents', 'skills', id);
-const linker = path.join(root, 'scripts', 'link-skill.cjs');
+const linker = path.join(root, 'scripts', 'kit', 'link-skill.cjs');
 
 let passed = 0;
 function test(name, fn) {
@@ -36,8 +36,8 @@ test('the skill exists and is named after the command', () => {
 
 test('the package carries the skill and the linker, and runs it on install', () => {
   assert(pkg.files.includes('agents/**/*'));
-  assert(pkg.files.includes('scripts/link-skill.cjs'));
-  assert.strictEqual(pkg.scripts.postinstall, 'node scripts/link-skill.cjs');
+  assert(pkg.files.includes('scripts/kit/link-skill.cjs'));
+  assert.strictEqual(pkg.scripts.postinstall, 'node scripts/kit/link-skill.cjs');
 });
 
 function run(env) {

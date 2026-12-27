@@ -1,8 +1,6 @@
+/* PonderDev kit 1.9.0, built from kit/src. Do not edit: run bin/kit-sync. */
 /*
  * Downloads for the fetch scripts: retry with backoff, and an optional cache.
- *
- * This file is the same in every tool that fetches ffmpeg. Each tool is its
- * own repo, so it is copied, not shared: change one, change them all.
  *
  * Retry. The mirrors are small third parties. They answer 429 (rate limited)
  * or 5xx now and then, or drop a connection. Those, and a network error, are

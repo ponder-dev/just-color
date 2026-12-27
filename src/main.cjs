@@ -23,19 +23,20 @@
  * arguments.
  */
 
-const { app, BrowserWindow, screen, ipcMain, dialog, shell, protocol, session } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
 // The frame: a dark title bar of the app's own on Windows and Linux, the traffic lights on a Mac.
-const { frame, dress } = require('./kit/window.cjs');
+const { frame, dress, fitToScreen, openLicences } = require('./kit/window.cjs');
+// The one scheme the page may read chosen files through, and the wall around it.
+const { chosenFiles } = require('./kit/chosen.cjs');
 const path = require('node:path');
 const fs = require('node:fs');
 const fsp = require('node:fs/promises');
-const { Readable } = require('node:stream');
 
 const plan = require('./plan.js');
 const switches = require('./switches.js');
 const engine = require('./engine.cjs');
 const binaries = require('./kit/binaries.cjs');
-const { scan, resultsFolder, resultDir } = require('./kit/scan.cjs');
+const { scan, resultsFolder, resultDir, VIDEO } = require('./kit/scan.cjs');
 
 // The tool's own version, from its package.json. Not app.getVersion(): run by
 // a test or a harness, Electron reports its own version instead.
@@ -64,7 +65,6 @@ plan.useWords(words);
 family({ ipcMain, shell });
 
 let win = null;
-let licenceWindow = null;
 let running = null;
 // The folder of the last file chosen, from a dialog or a drop. Windows starts
 // an Open window in Downloads otherwise, which is usually empty and, filtered
@@ -108,43 +108,7 @@ function builtInLuts() {
 
 /* --- serving the files to the page ------------------------------------- */
 
-/*
- * The page is loaded from disk and has to show what the person using the app
- * picked, so something has to bridge the two. The tempting shortcut is
- * webSecurity: false, which lets any page read any file and is not a shortcut,
- * it is turning the wall off. Instead there is one scheme, and it serves
- * exactly the files that were chosen in the file dialog or dropped on the
- * window.
- *
- * The allowlist is the whole point. A protocol handler that will stream any
- * absolute path is a file read primitive dressed up as a convenience, so this
- * one resolves symlinks at both ends and refuses anything it was not handed.
- */
 const MEDIA_SCHEME = 'justcolor-media';
-const allowed = new Set();
-
-/*
- * Registered before the app is ready, which is the only time this can happen.
- *
- * standard so relative URLs and origins behave, secure so the page is not
- * downgraded to mixed content, supportFetchAPI and stream so a <video> can ask
- * for byte ranges and seek.
- *
- * corsEnabled is the one that is not in the shell, and it is here because this
- * tool is the only one in the family that reads pixels back out of the video
- * rather than only playing it. The preview is a shader sampling a <video>, the
- * page is loaded from disk, and this is a scheme of its own, so that read is
- * cross-origin. Without CORS turned on for the scheme, a request the video
- * element makes in CORS mode is refused outright and the file simply never
- * loads; with it on, and the header the handler sends, the frame can be
- * uploaded to a texture.
- */
-protocol.registerSchemesAsPrivileged([{
-  scheme: MEDIA_SCHEME,
-  privileges: {
-    standard: true, secure: true, supportFetchAPI: true, stream: true, corsEnabled: true,
-  },
-}]);
 
 /*
  * What the page is allowed to be handed, and as what.
@@ -167,8 +131,40 @@ const MEDIA_TYPES = {
 // The extensions offered in the picker. Wider than MEDIA_TYPES, because ffmpeg
 // will happily grade something Chromium cannot play, and the preview says so
 // rather than the file being refused outright.
-const VIDEO_EXTENSIONS = ['mp4', 'mov', 'm4v', 'mkv', 'webm', 'avi', 'mpg', 'mpeg', 'wmv', 'flv'];
-const VIDEO_DOTTED = VIDEO_EXTENSIONS.map((e) => `.${e}`);
+const VIDEO_EXTENSIONS = VIDEO.map((e) => e.slice(1));
+
+/*
+ * This tool is the only one in the family that reads pixels back out of the
+ * video rather than only playing it: the preview is a shader sampling a
+ * <video>, the page is loaded from disk, and the scheme is a scheme of its
+ * own, so that read is cross-origin. Two things are needed on top of what the
+ * kit does, and both are passed to it here. Without them the preview is a
+ * black rectangle, and nothing says so (the failure is a caught exception in
+ * the draw loop, so no test that only boots the window sees anything wrong).
+ *
+ * corsEnabled on the scheme: without it a request the video element makes in
+ * CORS mode is refused outright and the file never loads.
+ */
+// Made here, as main loads: a scheme can only be registered before the app is ready.
+const { allowed, allowMedia, requireAllowed, mediaUrl, serveMedia } = chosenFiles({
+  scheme: MEDIA_SCHEME,
+  types: MEDIA_TYPES,
+  words,
+  clipboard: true, // only Copy skill's clipboard write
+  privileges: { corsEnabled: true },
+  /*
+   * And the header on the file itself, or Chromium plays the video and then
+   * refuses to let WebGL read a frame out of it. The pair to this is
+   * crossorigin="anonymous" on the <video> in index.html; both are needed.
+   *
+   * A wildcard rather than an origin, because it grants nothing. The handler
+   * already refuses every path that was not chosen in a file dialog or dropped
+   * on the window, and that refusal has nothing to do with who is asking.
+   * There is also nobody else to ask: the app never navigates, and its policy
+   * allows no remote content at all.
+   */
+  headers: { 'Access-Control-Allow-Origin': '*' },
+});
 
 // What Just Color's own results are called, so a folder done once and then
 // again is not graded on top of itself: a file ending -graded, and a folder
@@ -242,124 +238,6 @@ function removeEmpty(dir, stop) {
   }
 }
 
-/** Add picked files to the set the media scheme will serve. */
-function allowMedia(paths) {
-  for (const p of paths) {
-    try {
-      allowed.add(fs.realpathSync(path.resolve(p)));
-    } catch (err) {
-      // A file that cannot be resolved cannot be served either, so there is
-      // nothing to record and nothing to report here.
-    }
-  }
-  return paths;
-}
-
-/** Throws unless every path came out of the file dialog or a drop. */
-function requireAllowed(paths) {
-  for (const p of paths) {
-    let real;
-    try {
-      real = fs.realpathSync(path.resolve(p));
-    } catch (err) {
-      throw new Error(words.t('Cannot read {name}', { name: path.basename(String(p)) }));
-    }
-    if (!allowed.has(real)) throw new Error(words.t('That file was not one you chose, so it will not be opened'));
-  }
-}
-
-function mediaUrl(file) {
-  // Kept in the query rather than the path because a standard scheme
-  // normalises its path, and a Windows path or one containing ".." must
-  // survive the round trip byte for byte.
-  return `${MEDIA_SCHEME}://file/?p=${encodeURIComponent(file)}`;
-}
-
-/**
- * Answers the media scheme, with byte ranges, so a long file can be scrubbed.
- * Called once the app is ready. Exported so the window test registers the
- * same handler the app uses rather than a stand-in written to pass.
- */
-function serveMedia() {
-  // Nothing in this app wants a camera, a microphone, a notification or a
-  // location, so no request for one can be genuine.
-  session.defaultSession.setPermissionRequestHandler((_wc, perm, done) => done(perm === 'clipboard-sanitized-write'));   // only Copy skill's clipboard write; every other permission refused
-
-  protocol.handle(MEDIA_SCHEME, async (request) => {
-    const asked = new URL(request.url).searchParams.get('p');
-    if (!asked) return new Response('No file asked for', { status: 400 });
-
-    let file;
-    try {
-      file = fs.realpathSync(path.resolve(asked));
-    } catch (err) {
-      return new Response('Not found', { status: 404 });
-    }
-    if (!allowed.has(file)) return new Response('Not yours to read', { status: 403 });
-
-    const stat = await fsp.stat(file);
-    const type = MEDIA_TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream';
-
-    // Chromium asks for ranges as soon as anyone drags a playhead, and a
-    // handler that answers 200 with the whole file every time makes scrubbing
-    // a long file feel broken.
-    let start = 0;
-    let end = stat.size - 1;
-    let status = 200;
-    const range = /^bytes=(\d*)-(\d*)$/.exec(String(request.headers.get('range') || '').trim());
-    if (range && (range[1] || range[2])) {
-      if (range[1]) {
-        start = Number(range[1]);
-        if (range[2]) end = Math.min(end, Number(range[2]));
-      } else {
-        start = Math.max(0, stat.size - Number(range[2]));
-      }
-      if (start > end || start >= stat.size) {
-        return new Response('Range not satisfiable', {
-          status: 416,
-          headers: { 'Content-Range': `bytes */${stat.size}` },
-        });
-      }
-      status = 206;
-    }
-
-    const headers = {
-      'Content-Type': type,
-      'Content-Length': String(end - start + 1),
-      'Accept-Ranges': 'bytes',
-      // Local files only, so there is nowhere for this to be cached to.
-      'Cache-Control': 'no-store',
-      /*
-       * Without this the preview is a black rectangle, and nothing says so.
-       *
-       * The page is loaded from disk and this is a scheme of its own, so a
-       * <video> playing through it is cross-origin to the page that holds it.
-       * Chromium will play it quite happily, and then refuse to let WebGL read
-       * a frame out of it: "the video element contains cross-origin data, and
-       * may not be loaded". The whole preview depends on exactly that read.
-       * The failure is a caught exception inside the draw loop, so the picture
-       * simply never appears and no test that only boots the window sees
-       * anything wrong.
-       *
-       * The pair to this is crossorigin="anonymous" on the <video> in
-       * index.html. Both are needed: the header alone does nothing to a
-       * request that was never a CORS request.
-       *
-       * A wildcard rather than an origin, because it grants nothing. This
-       * handler already refuses every path that was not chosen in a file
-       * dialog or dropped on the window, and that refusal has nothing to do
-       * with who is asking. There is also nobody else to ask: the app never
-       * navigates, never opens a second window, and its policy allows no
-       * remote content at all.
-       */
-      'Access-Control-Allow-Origin': '*',
-    };
-    if (status === 206) headers['Content-Range'] = `bytes ${start}-${end}/${stat.size}`;
-
-    return new Response(Readable.toWeb(fs.createReadStream(file, { start, end })), { status, headers });
-  });
-}
-
 /* --- wiring ------------------------------------------------------------ */
 
 // The window options live out here so the window test can build its window
@@ -382,23 +260,10 @@ const WINDOW_OPTIONS = {
     nodeIntegration: false,
     // The version for the start screen, read back by the preload. A sandboxed
     // preload cannot read package.json itself.
-    additionalArguments: ['--app-version=' + APP_VERSION],
+    // And the picker's kinds of video, so the page names those.
+    additionalArguments: ['--app-version=' + APP_VERSION, '--video-kinds=' + VIDEO_EXTENSIONS.join(',')],
   },
 };
-
-// A laptop at 1366x768 has about 728 pixels of height left for a window once
-// the taskbar (or the menu bar and Dock) is taken off, and a window opened
-// taller than that put the bottom of the screen, the main button included,
-// out of reach under the taskbar. So the window, and its minimum, are fitted
-// to the work area of the screen it opens on.
-function fitToScreen(opts) {
-  const area = screen.getPrimaryDisplay().workAreaSize;
-  const fit = { ...opts };
-  for (const [key, side] of [['width', 'width'], ['height', 'height'], ['minWidth', 'width'], ['minHeight', 'height']]) {
-    if (typeof fit[key] === 'number') fit[key] = Math.min(fit[key], area[side]);
-  }
-  return fit;
-}
 
 /*
  * Exported so test/window.test.cjs can register the same handlers against its
@@ -456,22 +321,7 @@ function registerHandlers({ argv = process.argv } = {}) {
   ipcMain.handle('skill-text', () => fsp.readFile(path.join(__dirname, '..', 'agents', 'skills', 'justcolor', 'SKILL.md'), 'utf8'));
   ipcMain.handle('open-how-it-works', () => shell.openExternal('https://ponderdev.com/tools/just-color/how-it-works'));
 
-  // The GPL wants its notices readable by whoever has the app, not just by
-  // whoever finds the repo, so they open in a local window of their own. Also
-  // a local file, also no network.
-  ipcMain.handle('open-licences', () => {
-    if (licenceWindow && !licenceWindow.isDestroyed()) return licenceWindow.focus();
-    licenceWindow = new BrowserWindow({
-      width: 720,
-      height: 680,
-      title: words.t('Licences and credits'),
-      ...frame(),
-      webPreferences: { contextIsolation: true, nodeIntegration: false },
-    });
-    dress(licenceWindow);
-    licenceWindow.setMenuBarVisibility(false);
-    licenceWindow.loadFile(path.join(__dirname, 'renderer', 'licenses.html'));
-  });
+  ipcMain.handle('open-licences', () => openLicences(path.join(__dirname, 'renderer', 'licenses.html'), words.t('Licences and credits')));
 
   /* === DOMAIN IPC FOR JUST COLOR ====================================
    *
@@ -520,7 +370,7 @@ function registerHandlers({ argv = process.argv } = {}) {
    */
   ipcMain.handle('gather', async (_e, paths) => {
     const list = (Array.isArray(paths) ? paths : []).filter((p) => typeof p === 'string' && p && isChosen(p));
-    const found = await scan(list, { extensions: VIDEO_DOTTED, ours: OURS, word: RESULTS_WORD });
+    const found = await scan(list, { extensions: VIDEO, ours: OURS, word: RESULTS_WORD });
     allowMedia(found.files.map((f) => f.path));
     // Keyed by the real path, which is what grade looks it up by (a temporary
     // or linked folder reads differently before and after its links resolve).
@@ -710,7 +560,9 @@ function registerHandlers({ argv = process.argv } = {}) {
         if (win && !win.isDestroyed()) win.webContents.send('grade-progress', p);
       });
       try { produced.add(fs.realpathSync(out)); if (folder) produced.add(fs.realpathSync(folder)); } catch (err) { /* moved already */ }
-      return { ok: true, path: out, folder, format: made.format, note: made.note || null, soundReencoded: made.soundReencoded };
+      // What the command line prints as notes for this video: a run of several shows them on its row.
+      const warnings = plan.validate(job, measurements).filter((p) => p.level !== 'error').map((p) => p.message);
+      return { ok: true, path: out, folder, format: made.format, note: made.note || null, warnings, soundReencoded: made.soundReencoded };
     } catch (err) {
       // Stopped or failed: a results folder made for this video and left empty
       // goes again, up to the results folder itself, so nothing empty is left.

@@ -1,10 +1,11 @@
 'use strict';
 process.env.KIT_NO_EXTERNAL = '1';   // never the person's real browser: the kit's guard records every external open instead
+require('../scripts/kit/window-test.cjs');   // before main: this is what puts the guard in
 
 /*
  * One frame, graded twice, and the two compared.
  *
- *   node scripts/electron.cjs test/pixelmatch.test.cjs      (npm run test:pixels)
+ *   node scripts/kit/electron.cjs test/pixelmatch.test.cjs      (npm run test:pixels)
  *
  * The export is an ffmpeg filter chain and the preview is a WebGL2 shader
  * (PLAN.md, decision 1). test/engine.test.cjs proves they are given the same
@@ -63,7 +64,7 @@ const fs = require('node:fs');
 
 process.env.JUST_TEST_NO_WINDOW = '1';
 const main = require('../src/main.cjs');
-if (!require('electron').shell.openExternal.kitGuard) throw new Error('shell.openExternal is not guarded, so a click in this test could open the real browser (KIT_NO_EXTERNAL and the kit guard in src/kit/window.cjs)');
+if (!require('electron').shell.openExternal.kitGuard) throw new Error('shell.openExternal is not guarded, so a click in this test could open the real browser (KIT_NO_EXTERNAL and the kit guard in scripts/kit/window-test.cjs)');
 const binaries = require('../src/kit/binaries.cjs');
 const plan = require('../src/plan.js');
 const engine = require('../src/engine.cjs');

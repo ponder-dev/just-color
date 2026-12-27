@@ -69,9 +69,13 @@ test('each build fetches its own ffmpeg, carried between runs by the cache', () 
   const b = job('build');
   assert.doesNotMatch(code, /^  ffmpeg:/m);
   assert.match(b, /actions\/cache@v4/);
-  assert.match(b, /key: ffmpeg-\$\{\{ matrix\.name \}\}-\$\{\{ hashFiles\('scripts\/fetch-ffmpeg\.mjs'\) \}\}/);
-  const script = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'fetch-ffmpeg.mjs'), 'utf8');
+  assert.match(b, /key: ffmpeg-\$\{\{ matrix\.name \}\}-\$\{\{ hashFiles\('scripts\/kit\/fetch-ffmpeg\.mjs'\) \}\}/);
+  // asked of the fetch script itself: a flag fetches that platform's builds and no other
+  const { wanted } = require('../scripts/kit/fetch-lib.cjs');
+  const fetches = (flag) => [...new Set(wanted([flag], 'none', 'none').map(([p]) => p))].join();
+  const platform = { '--mac': 'darwin', '--linux': 'linux', '--win': 'win32' };
   for (const flag of ['--mac', '--linux', '--win']) {
-    assert.ok(b.includes(`fetch: ${flag}`) && script.includes(`'${flag}'`), flag);
+    assert.ok(b.includes(`fetch: ${flag}`), flag);
+    assert.equal(fetches(flag), platform[flag], flag);
   }
 });

@@ -2,8 +2,8 @@
   "_about": {
     "language": "Spanish (neutral, for Spain and Latin America)",
     "machine": true,
-    "date": "2026-12-23",
-    "run": 135,
+    "date": "2026-12-26",
+    "run": 153,
     "glossary": 2,
     "note": "Machine translated, checked back by a second reading. Corrections welcome."
   },
@@ -11,6 +11,7 @@
   "\"{look}\" is not one of the looks, so the picture will be left as graded.": "\"{look}\" no es uno de los aspectos disponibles, así que la imagen se quedará solo con la corrección.",
   "{format} video": "Video {format}",
   "{index} of {count}": "{index} de {count}",
+  "{kinds}: one, several, or a folder of them. They are only ever read.": "{kinds}: uno, varios o una carpeta entera. Solo se leen, nunca se modifican.",
   "{n} MB": "{n} MB",
   "{n} was saved next to its original|{n} were saved next to their originals": {
     "one": "{n} se guardó junto a su original",
@@ -99,7 +100,6 @@
   "Make a video look right. Convert it, grade it, give it a look.": "Haz que un video se vea bien. Conviértelo, corrige su color, dale un aspecto.",
   "measuring": "midiendo",
   "Measuring": "Midiendo",
-  "MP4, MOV, M4V, MKV, WebM, AVI, MPG, WMV and FLV: one, several, or a folder of them. They are only ever read.": "MP4, MOV, M4V, MKV, WebM, AVI, MPG, WMV y FLV: uno, varios o una carpeta con ellos. Solo se leen, nunca se modifican.",
   "Next": "Siguiente",
   "None of the {n} video could be graded. The list says why for each.|None of the {n} videos could be graded. The list says why for each.": {
     "one": "No se pudo corregir {n} video. La lista indica el motivo.",
@@ -172,6 +172,8 @@
   "This copy of Just Color is missing part of itself. Download it again from ponderdev.com.": "A esta copia de Just Color le falta una parte. Descárgala de nuevo desde ponderdev.com.",
   "This file does not say how long it is, so too little of it could be measured to fit, and the sliders were left as they were. Move them by hand.": "Este archivo no indica su duración, así que se pudo medir demasiado poco para ajustar y los controles se dejaron como estaban. Muévelos a mano.",
   "This footage uses so little of the range (a black or flat picture, or noise) that stretching it would wreck the rest of the video, so the sliders were left as they were. Move them by hand.": "Esta grabación usa tan poco del rango (una imagen negra o plana, o ruido) que estirarla estropearía el resto del video, así que los controles se dejaron como estaban. Muévelos a mano.",
+  "This is HDR video and this ffmpeg cannot convert it, so its colors will come out wrong.": "Este video es HDR y este ffmpeg no puede convertirlo, así que los colores saldrán mal.",
+  "This is HDR video. It is converted to ordinary video.": "Este video es HDR. Se convierte a video normal.",
   "This is your grade, drawn as you change it. Hold to compare (Space or Enter works too) shows the footage as shot.": "Esta es tu corrección, que se actualiza mientras la cambias. Mantén para comparar (también con Space o Enter) muestra la grabación original.",
   "This machine cannot play this file, so there is nothing to preview.": "Este equipo no puede reproducir este archivo, así que no hay vista previa.",
   "This machine cannot play this file, so there is nothing to preview. ffmpeg will still grade it, and the export is unaffected.": "Este equipo no puede reproducir este archivo, así que no hay vista previa. ffmpeg lo corregirá igualmente y la exportación no se ve afectada.",

@@ -1,5 +1,6 @@
 'use strict';
 process.env.KIT_NO_EXTERNAL = '1';   // never the person's real browser: the kit's guard records every external open instead
+const { fitCheck } = require('../scripts/kit/window-test.cjs');   // before main: this is what puts the guard in
 
 /*
  * The window, booted offscreen, checked against what it promised.
@@ -51,8 +52,8 @@ process.on('exit', () => { try { fs.rmSync(profile, { recursive: true, force: tr
 // window to this test.
 process.env.JUST_TEST_NO_WINDOW = '1';
 const main = require('../src/main.cjs');
-if (!require('electron').shell.openExternal.kitGuard) throw new Error('shell.openExternal is not guarded, so a click in this test could open the real browser (KIT_NO_EXTERNAL and the kit guard in src/kit/window.cjs)');
-const { dress, fitCheck } = require('../src/kit/window.cjs');
+if (!require('electron').shell.openExternal.kitGuard) throw new Error('shell.openExternal is not guarded, so a click in this test could open the real browser (KIT_NO_EXTERNAL and the kit guard in scripts/kit/window-test.cjs)');
+const { dress } = require('../src/kit/window.cjs');
 main.registerHandlers();
 
 const binaries = require('../src/kit/binaries.cjs');
@@ -80,7 +81,7 @@ const BRIDGE = [
   // The window's language (the kit's, kit/lang.cjs): main follows it, a wrong translation opens
   // the tool's own issue page, main reloads the window, and a sibling is opened by id only.
   'language', 'translationMistake', 'openSibling', 'reloadWindow',
-  'version', 'openSite', 'openLicences', 'revealFile', 'skillText', 'openHowItWorks', 'admitDropped', 'fileUrl',
+  'version', 'videoKinds', 'openSite', 'openLicences', 'revealFile', 'skillText', 'openHowItWorks', 'admitDropped', 'fileUrl',
   'pickVideo', 'pickFolder', 'folderButton', 'gather', 'pickLut', 'listLuts', 'readLut',
   'probe', 'thumbnail', 'chooseOutput', 'grade', 'cancelGrade', 'onProgress',
   // Your turn in a flow (the kit's, kit/turn.cjs): an object of three functions.
@@ -323,6 +324,55 @@ async function checkYourTurn(win, makeClip) {
   }
 }
 
+/* --- closing while a video is being measured ---------------------------- */
+
+// A second app, since this one has to quit: the real window asks for a
+// measurement and is closed while a stand-in ffmpeg that never finishes reads.
+// The stand-in writes down its process id, and has to be gone with the app.
+function checkQuitWhileMeasuring() {
+  if (process.platform === 'win32') return;
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'justcolor-quit-')));
+  const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+  let pid = 0;
+  try {
+    const pidFile = path.join(dir, 'pid');
+    const clip = path.join(dir, 'clip.mp4');
+    execFileSync(binaries.binary('ffmpeg', { root: ROOT, allowPath: true }), ['-v', 'error', '-f', 'lavfi', '-i', 'testsrc2=size=160x90:rate=10', '-t', '1', clip]);
+    fs.symlinkSync(binaries.binary('ffprobe', { root: ROOT, allowPath: true }), path.join(dir, 'ffprobe'));
+    fs.writeFileSync(path.join(dir, 'ffmpeg'), `#!/bin/sh\necho $$ > '${pidFile}'\nexec sleep 30\n`, { mode: 0o755 });
+    const script = path.join(dir, 'app.cjs');
+    fs.writeFileSync(script, `
+      const { app, BrowserWindow } = require('electron');
+      const fs = require('node:fs');
+      app.setPath('userData', ${JSON.stringify(path.join(dir, 'profile'))});
+      process.env.JUST_TEST_NO_WINDOW = '1';
+      const main = require(${JSON.stringify(path.join(ROOT, 'src', 'main.cjs'))});
+      main.registerHandlers();
+      app.on('window-all-closed', () => app.quit());
+      app.whenReady().then(async () => {
+        main.serveMedia();
+        const win = new BrowserWindow({ ...main.WINDOW_OPTIONS, show: false, webPreferences: { ...main.WINDOW_OPTIONS.webPreferences, offscreen: true } });
+        main.guardClose(win);
+        await win.loadFile(${JSON.stringify(path.join(RENDERER, 'index.html'))});
+        main.allowMedia([${JSON.stringify(clip)}]);
+        await win.webContents.executeJavaScript(${JSON.stringify(`void window.justcolor.probe(${JSON.stringify(clip)}, null)`)});
+        while (!fs.existsSync(${JSON.stringify(pidFile)}) || !fs.statSync(${JSON.stringify(pidFile)}).size) await new Promise((r) => setTimeout(r, 20));
+        win.close();
+      });
+      setTimeout(() => app.exit(2), 20000);
+    `);
+    execFileSync(process.execPath, [script, ...(process.argv.includes('--no-sandbox') ? ['--no-sandbox'] : [])], { env: { ...process.env, JUST_SHARED_FFMPEG: dir }, stdio: 'ignore', timeout: 40000 });
+    pid = Number(fs.readFileSync(pidFile, 'utf8'));
+    for (let i = 0; i < 50 && alive(pid); i++) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
+    if (alive(pid)) problems.push('closing the window while a video is being measured left ffmpeg running');
+  } catch (err) {
+    problems.push('closing while measuring: ' + err.message);
+  } finally {
+    if (pid && alive(pid)) process.kill(pid, 'SIGKILL');
+    tidy(dir);
+  }
+}
+
 /* --- the window --------------------------------------------------------- */
 
 app.whenReady().then(async () => {
@@ -332,6 +382,7 @@ app.whenReady().then(async () => {
   checkBackgroundMatchesPalette();
   checkPolicy();
   await checkMediaScheme();
+  checkQuitWhileMeasuring();
 
   const win = new BrowserWindow({
     ...main.WINDOW_OPTIONS,
@@ -379,7 +430,7 @@ app.whenReady().then(async () => {
     const licences = document.getElementById('licences');
     return {
       bridgeIsThere: typeof window[${JSON.stringify('justcolor')}] === 'object' && window[${JSON.stringify('justcolor')}] !== null,
-      missing: ${JSON.stringify(BRIDGE)}.filter((k) => k !== 'turn' && typeof bridge[k] !== (k === 'version' ? 'string' : k === 'folderButton' ? 'boolean' : 'function')),
+      missing: ${JSON.stringify(BRIDGE)}.filter((k) => k !== 'turn' && typeof bridge[k] !== (k === 'version' ? 'string' : k === 'videoKinds' ? 'object' : k === 'folderButton' ? 'boolean' : 'function')),
       turnBridge: bridge.turn && Object.keys(bridge.turn).sort().join(',') + ':' + Object.values(bridge.turn).every((f) => typeof f === 'function'),
       extra: Object.keys(bridge).filter((k) => !${JSON.stringify(BRIDGE)}.includes(k)),
       mediaUrl: typeof bridge.fileUrl === 'function' ? bridge.fileUrl('/tmp/a b.mp4') : null,
@@ -450,6 +501,9 @@ app.whenReady().then(async () => {
   // zone saying a folder can be dropped, the skill line, nothing else yet.
   if (checks.name !== 'Just Color' || checks.version !== require('../package.json').version) problems.push(`start screen name or version is wrong: ${checks.name} / ${checks.version}`);
   if (checks.line !== 'Make a video look right. Convert it, grade it, give it a look.') problems.push('start screen line is wrong: ' + checks.line);
+  const kinds = await win.webContents.executeJavaScript(`document.querySelector('#start .k-zone-takes').textContent`);
+  const unnamed = require('../src/kit/scan.cjs').VIDEO.filter((e) => !new RegExp(`(^|[ ,])${e.slice(1)}($|[ ,:])`, 'i').test(kinds));
+  if (unnamed.length) problems.push(`the start screen does not name ${unnamed}: ${kinds}`);
   if (checks.say !== 'Drop videos or a folder here') problems.push('drop zone sentence is wrong: ' + checks.say);
   if (checks.choose !== 'Choose videos') problems.push('the choose button is wrong: ' + checks.choose);
   // A Mac's picker takes files and folders at once; Windows and Linux have a
@@ -505,8 +559,8 @@ app.whenReady().then(async () => {
         name: $('video-name').textContent,
         facts: $('video-facts').textContent,
         ar: $('editor').style.getPropertyValue('--frame-ar'),
-        sliders: document.querySelectorAll('#sliders .k-bipolar input[type=range]').length,
-        pills: document.querySelectorAll('#sliders .k-bipolar .pill').length,
+        sliders: document.querySelectorAll('#sliders .bipolar input[type=range]').length,
+        pills: document.querySelectorAll('#sliders .bipolar .pill').length,
         frame: box('.k-preview'),
         track: box('.k-track'),
         export: box('.k-export'),
@@ -967,6 +1021,27 @@ app.whenReady().then(async () => {
     await settle(`document.getElementById('run').dataset.state === 'done' && /^Done/.test(document.querySelector('#run .k-run-done-title').textContent)`, 3000);
     const resumed = list(work).filter((f) => f.startsWith('Stop me (graded)'));
     if (resumed.join(',') !== 'Stop me (graded),Stop me (graded)/1-graded.mp4,Stop me (graded)/2-graded.mp4,Stop me (graded)/3-graded.mp4') problems.push('pressing Grade again after a stop should finish into the same folder, once each: ' + resumed.join(', '));
+
+    // What is noted about one video of several is said on its own row, in full,
+    // as the command line says it of each: HDR, and a length nothing can check.
+    await evalIn(`document.getElementById('again').click()`);
+    const noted = path.join(work, 'Noted');
+    fs.mkdirSync(noted);
+    makeClip(path.join(noted, '1.mp4'));
+    execFileSync(ffmpeg, ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=320x180:rate=25', '-t', '1', '-vf', 'format=yuv420p10le,setparams=color_primaries=bt2020:color_trc=arib-std-b67:colorspace=bt2020nc:range=tv',
+      '-c:v', 'libx264', path.join(noted, '2.mp4')]);
+    // A bare H.264 stream under a video's name has no length or frame count to compare.
+    execFileSync(ffmpeg, ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=320x180:rate=25', '-t', '1', '-c:v', 'libx264',
+      '-pix_fmt', 'yuv420p', '-f', 'h264', path.join(noted, '3.mp4')]);
+    await drop(noted);
+    await waitFor(`/ by /.test(document.getElementById('video-facts').textContent)`);
+    // No LUT from an earlier check: with one, the LUT does the converting and HDR is not spoken of.
+    await evalIn(`(() => { const l = document.getElementById('lut'); if (l.value) { l.value = ''; l.dispatchEvent(new Event('change', { bubbles: true })); } })()`);
+    await settle(`!document.getElementById('go').disabled`, 200);
+    await evalIn(`document.getElementById('go').click()`);
+    await settle(`document.getElementById('run').dataset.state === 'done'`, 600);
+    const rowNotes = await evalIn(`[...document.querySelectorAll('#run li')].map((li) => { const n = li.querySelector('.k-q-note'); return n ? { said: n.textContent, cut: n.scrollWidth > n.clientWidth } : null; })`);
+    if (rowNotes.length !== 3 || rowNotes[0] !== null || !rowNotes[1] || !/This is HDR video/.test(rowNotes[1].said) || !rowNotes[2] || !/could not be checked/.test(rowNotes[2].said) || rowNotes.some((n) => n && n.cut)) problems.push('each row should say in full what was noted about its video: ' + JSON.stringify(rowNotes));
 
     /* --- a language switch keeps the person's work ----------------------- */
 

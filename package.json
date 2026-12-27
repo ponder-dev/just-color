@@ -1,7 +1,7 @@
 {
   "name": "justcolor",
   "productName": "Just Color",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "description": "Make a video look right. Apply a conversion LUT, adjust the grade, add a film look, entirely on your own machine.",
   "author": {
     "name": "PonderDev",
@@ -24,13 +24,13 @@
   "scripts": {
     "start": "electron .",
     "test": "node test/fetch-cache.test.cjs && node test/plan.test.cjs && node test/cast.test.cjs && node test/cast-harm.test.cjs && node test/engine.test.cjs && node test/safety.test.cjs && node test/lut.test.cjs && node test/cli.test.cjs && node test/contract.test.cjs && node test/switches.test.cjs && node test/skill.test.cjs && node test/binaries.test.cjs && node test/workflow.test.cjs",
-    "test:window": "node scripts/electron.cjs test/window.test.cjs",
-    "test:preview": "node scripts/electron.cjs test/preview.test.cjs",
-    "test:pixels": "node scripts/electron.cjs test/pixelmatch.test.cjs",
-    "test:switches": "node scripts/electron.cjs test/switches-window.test.cjs",
-    "fetch-ffmpeg": "node scripts/fetch-ffmpeg.mjs",
+    "test:window": "node scripts/kit/electron.cjs test/window.test.cjs",
+    "test:preview": "node scripts/kit/electron.cjs test/preview.test.cjs",
+    "test:pixels": "node scripts/kit/electron.cjs test/pixelmatch.test.cjs",
+    "test:switches": "node scripts/kit/electron.cjs test/switches-window.test.cjs",
+    "fetch-ffmpeg": "node scripts/kit/fetch-ffmpeg.mjs",
     "lut": "node scripts/make-lut.mjs",
-    "licences": "node scripts/make-licenses.mjs",
+    "licences": "node scripts/kit/make-licenses.mjs",
     "icon": "npm run icon:svg && npm run icon:raster && npm run icon:icns",
     "cli": "node src/cli.cjs",
     "dist:mac": "npm run icon && npm run lut && npm run licences && electron-builder --mac",
@@ -38,13 +38,13 @@
     "dist:linux": "npm run lut && npm run licences && electron-builder --linux",
     "dist": "npm run icon && npm run lut && npm run licences && electron-builder --mac --win --linux",
     "icon:svg": "node scripts/make-icon.mjs",
-    "icon:raster": "node scripts/electron.cjs scripts/icons.cjs",
-    "icon:icns": "./scripts/make-icns.sh",
-    "postinstall": "node scripts/link-skill.cjs"
+    "icon:raster": "node scripts/kit/electron.cjs scripts/kit/icons.cjs",
+    "icon:icns": "./scripts/kit/make-icns.sh",
+    "postinstall": "node scripts/kit/link-skill.cjs"
   },
   "devDependencies": {
     "electron": "43.8.13",
-    "electron-builder": "^26.15.3"
+    "electron-builder": "^26.18.0"
   },
   "files": [
     "src/**/*",
@@ -53,7 +53,7 @@
     "THIRD-PARTY-NOTICES.md",
     "licenses/**/*",
     "agents/**/*",
-    "scripts/link-skill.cjs"
+    "scripts/kit/link-skill.cjs"
   ],
   "overrides": {
     "@electron-internal/extract-zip": "1.0.5"

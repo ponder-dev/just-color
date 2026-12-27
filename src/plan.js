@@ -562,6 +562,49 @@ function usedRange(st) {
 }
 
 /*
+ * Some clips are dark, bright or soft because that is what was in front of the
+ * camera, and fitting one to the middle takes its character away. Each is told
+ * from a mistake by what a mistake leaves behind:
+ *
+ * - night: dark, yet something in it reaches white (a lamp, a sky). A clip
+ *   that was underexposed has nothing up there, and is lifted in full.
+ * - bright: snow or a beach, bright without much of it sitting at white. One
+ *   that was overexposed has a tenth or more there, and is pulled down in full.
+ * - soft: fog or haze, with nothing near black, bright but not blown. Flat log
+ *   footage has nothing near black either, but sits lower: it is opened in full.
+ *
+ * Each runs from 0, an ordinary clip that is fitted in full, to 1, where KEPT
+ * of the correction is held back. They slide, so two nearly equal clips are
+ * not fitted very differently.
+ */
+const KEPT = 0.75;
+
+function ramp(n, from, to) {
+  return clamp((n - from) / (to - from), 0, 1);
+}
+
+function onPurpose(st) {
+  const { lo, hi } = usedRange(st);
+  const yavg = num(st.yavg, 128);
+  const unblown = 1 - ramp(num(st.yhigh, 235), 225, 235);
+  return {
+    night: ramp(hi, 0.85, 0.97) * ramp(yavg, 100, 75),
+    bright: ramp(yavg, 150, 175) * unblown,
+    soft: ramp(lo, 0.1, 0.2) * ramp(yavg, 125, 145) * unblown,
+  };
+}
+
+/* The used range as the automatic grade stretches it: a soft picture's ends are mostly left where they are. */
+function fitRange(st) {
+  const r = usedRange(st);
+  const held = KEPT * onPurpose(st).soft;
+  const lo = r.lo * (1 - held);
+  const hi = r.hi + held * Math.max(0, 1 - r.hi);
+  const codes = VIDEO_WHITE - VIDEO_BLACK;
+  return { lo, hi, darkest: r.darkest - (r.lo - lo) * codes, brightest: r.brightest + (hi - r.hi) * codes };
+}
+
+/*
  * When to refuse to fit.
  *
  * A fit stretches the used range of the picture over the whole video, so it is
@@ -724,7 +767,7 @@ const CAST_STRENGTHS = ['fully', 'gently'];
  */
 function fitLevels(st) {
   if (!st || st.ylow == null || measuredFlat(st)) return null;
-  const { lo, hi } = usedRange(st);
+  const { lo, hi } = fitRange(st);
   return lo > 0.02 || hi < 0.95 ? { lo: round(lo, 4), hi: round(hi, 4) } : null;
 }
 
@@ -750,7 +793,7 @@ function autoGrade(stats, options) {
   const ylow = num(st.ylow, 16);
   const yhigh = num(st.yhigh, 235);
   const yavg = num(st.yavg, 128);
-  const range = usedRange(st);
+  const range = fitRange(st);
 
   // The same guard autoCorrection has (see fitRefusal). A measure that is narrow,
   // or that the moments of the clip disagree about, is a fade, noise, a title
@@ -768,10 +811,14 @@ function autoGrade(stats, options) {
   const stretchedAvg = stretched
     ? ((yavg - range.darkest) / Math.max(1, range.brightest - range.darkest)) * 255
     : yavg;
-  g.exposure = Math.round(clamp((115 - stretchedAvg) * 0.35, -30, 45));
+  const exposure = clamp((115 - stretchedAvg) * 0.35, -30, 45);
+  const { night, bright, soft } = onPurpose(st);
+  // A night is not lifted and snow is not pulled down, but each may still move the other way.
+  g.exposure = Math.round(exposure * (1 - KEPT * Math.max(soft, exposure > 0 ? night : bright))) || 0;
   g.contrast = 8;
-  g.shadows = Math.round(clamp((ylow - 16) * -0.35, -20, 20));
-  g.highlights = Math.round(clamp((235 - yhigh) * 0.08, -20, 25));
+  const curve = 1 - KEPT * Math.max(night, bright, soft);
+  g.shadows = Math.round(clamp((ylow - 16) * -0.35, -20, 20) * curve) || 0;
+  g.highlights = Math.round(clamp((235 - yhigh) * 0.08, -20, 25) * curve) || 0;
 
   // Nothing read off the frames (ffprobe alone): the colour is left as shot.
   const colour = options && options.cast && options.cast.sliders && options.cast.sliders[strength];
@@ -994,6 +1041,9 @@ function validate(job, measurements) {
   if (!j.video) {
     problems.push({ level: 'error', message: planWords.t('There is no video to grade yet.') });
   }
+
+  if (m.hdr && !j.lut) problems.push({ level: 'warning', message: planWords.t('This is HDR video. It is converted to ordinary video.') });
+  if (m.hdrKept && !j.lut) problems.push({ level: 'warning', message: planWords.t('This is HDR video and this ffmpeg cannot convert it, so its colors will come out wrong.') });
 
   // ---- the conversion LUT ----
   if (j.lut) {

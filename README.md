@@ -167,7 +167,7 @@ credits** in the footer.
 `npm run licences` regenerates that screen from those files, and the build
 scripts run it first so a stale one cannot ship.
 
-Built with kit 1.5.2, the parts every Just tool shares (`kit.lock` says which
+Built with kit 1.9.0, the parts every Just tool shares (`kit.lock` says which
 files, and the licences screen says so too).
 
 ## Tests
@@ -196,7 +196,7 @@ line out of the binary so the builds for other platforms are checked too.
 x86_64 only, and are checked against a published SHA-256 before installing.
 
 If a host moves, drop the binaries into `vendor/ffmpeg` by hand under the
-names listed at the top of `scripts/fetch-ffmpeg.mjs` and run `--verify`.
+names listed at the top of `scripts/kit/fetch-ffmpeg.mjs` and run `--verify`.
 
 ## Releasing
 

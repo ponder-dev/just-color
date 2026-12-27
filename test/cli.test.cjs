@@ -20,7 +20,7 @@
 
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
-const { execFileSync, spawnSync } = require('node:child_process');
+const { execFileSync, spawn, spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -669,4 +669,115 @@ test('sound the new file cannot hold is re-encoded, and the result says so', { s
     assert.equal(kind.trim(), 'aac');
     assert.equal(framesAndLength(out).frames, 50);
   }
+});
+
+/* --- faults found in 1.0.5 ----------------------------------------------- */
+
+test('a stopped run says what was saved, not that nothing was written', { skip: !REAL || process.platform === 'win32', timeout: 120000 }, async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'justcolor-stop-'));
+  try {
+    const folder = path.join(root, 'two');
+    fs.mkdirSync(folder);
+    fs.copyFileSync(makeClip('one.mp4', 1), path.join(folder, '1.mp4'));
+    fs.copyFileSync(makeClip('long.mp4', 90), path.join(folder, '2.mp4'));
+    // While the second is being measured, and while it is being encoded; into
+    // the folder's own results folder, and beside the originals.
+    const cases = [
+      { flags: ['--json'], into: `${folder} (graded)`, when: () => true },
+      { flags: ['--beside'], into: folder, when: () => fs.readdirSync(folder).some((f) => f.includes('.part')) },
+    ];
+    for (const { flags, into, when } of cases) {
+      const child = spawn(process.execPath, [CLI, folder, ...flags]);
+      let out = '';
+      let err = '';
+      child.stdout.on('data', (c) => { out += c; });
+      child.stderr.on('data', (c) => { err += c; });
+      const timer = setInterval(() => {
+        if (!fs.existsSync(path.join(into, '1-graded.mp4')) || !when()) return;
+        clearInterval(timer);
+        child.kill('SIGINT');
+      }, 20);
+      const code = await new Promise((resolve) => child.on('close', resolve));
+      clearInterval(timer);
+      assert.equal(code, 130, err);
+      const said = `Stopped. 1 file was saved in ${into}.`;
+      if (flags.includes('--json')) {
+        assert.equal(lines(out).find((o) => o.type === 'error').message, said);
+        assert.equal(lines(out).at(-1).results, 1);
+      } else {
+        assert.ok(err.includes(said), err);
+      }
+      assert.ok(!/Nothing was written/.test(out + err), out + err);
+      assert.ok(fs.existsSync(path.join(into, '1-graded.mp4')), 'what was finished is kept');
+    }
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('a switch written with a value does what the value says', { skip: !REAL }, () => {
+  const src = makeClip('switch.mp4', 1);
+  const json = (args) => lines(run([src, '--dry-run', ...args])).find((o) => o.type === 'result');
+  assert.ok(Object.values(json(['--auto=false', '--json=true']).job.grade).every((v) => !v), 'auto=false leaves the sliders at zero');
+  assert.ok(Object.values(json(['--auto=true', '--json']).job.grade).some(Boolean));
+  assert.match(run([src, '--dry-run', '--json=false']), /^Source/);
+  assert.match(run([src, '--dry-run', '--help=false', '--version=false', '--describe=false']), /^Source/);
+  assert.match(run(['--help=true']), /justcolor <video>/);
+  const bad = cli([src, '--auto=maybe']);
+  assert.equal(bad.status, 2);
+  assert.match(bad.stderr, /--auto is a switch/);
+});
+
+test('a folder is searched for camcorder, TV recorder and phone files too', { skip: !REAL }, () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'justcolor-kinds-'));
+  try {
+    const src = makeClip('one.mp4', 1);
+    const names = ['a.mts', 'b.m2ts', 'c.ts', 'd.3gp'];
+    execFileSync(FFMPEG, ['-v', 'error', '-y', '-i', src, '-c', 'copy', '-f', 'mpegts', path.join(root, 'a.mts')]);
+    fs.copyFileSync(path.join(root, 'a.mts'), path.join(root, 'b.m2ts'));
+    fs.copyFileSync(path.join(root, 'a.mts'), path.join(root, 'c.ts'));
+    fs.copyFileSync(src, path.join(root, 'd.3gp'));
+    const out = lines(run([root, '--dry-run', '--json']));
+    assert.deepEqual(out.filter((o) => o.type === 'result').map((o) => path.basename(o.input)), names);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+// A stand-in ffmpeg that writes down its process id and then does nothing for
+// half a minute, so the stop surely lands while the clip is being read.
+test('a stop while the clip is being measured ends the ffmpeg reading it', { skip: !REAL || process.platform === 'win32', timeout: 60000 }, async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'justcolor-orphan-'));
+  try {
+    const src = makeClip('orphan.mp4', 1);
+    const pidFile = path.join(root, 'pid');
+    fs.symlinkSync(FFPROBE, path.join(root, 'ffprobe'));
+    fs.writeFileSync(path.join(root, 'ffmpeg'), `#!/bin/sh\necho $$ > '${pidFile}'\nexec sleep 30\n`, { mode: 0o755 });
+    const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+    for (const [signal, want] of [['SIGINT', 130], ['SIGTERM', 143], ['SIGHUP', 129]]) {
+      fs.rmSync(pidFile, { force: true });
+      const child = spawn(process.execPath, [CLI, src, '--auto', '-o', path.join(root, 'out.mp4')], { env: { ...process.env, JUST_SHARED_FFMPEG: root }, stdio: 'ignore' });
+      const closed = new Promise((resolve) => child.on('close', resolve));
+      let pid = 0;
+      while (!pid && child.exitCode === null) {
+        await new Promise((r) => setTimeout(r, 20));
+        try { pid = Number(fs.readFileSync(pidFile, 'utf8')); } catch { /* not started yet */ }
+      }
+      child.kill(signal);
+      assert.equal(await closed, want);
+      for (let i = 0; i < 50 && alive(pid); i++) await new Promise((r) => setTimeout(r, 20));
+      const left = alive(pid);
+      if (left) process.kill(pid, 'SIGKILL');
+      assert.ok(pid && !left, `${signal} left ffmpeg running`);
+      assert.deepEqual(fs.readdirSync(root).sort(), ['ffmpeg', 'ffprobe', 'pid']);
+    }
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('a video that cannot be checked for being complete is said to be, as the window says', { skip: !REAL, timeout: 60000 }, () => {
+  // A bare H.264 stream says nothing of its length or its frames.
+  const file = path.join(dir, 'no-length.h264');
+  execFileSync(FFMPEG, ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=320x180:rate=25', '-t', '1', '-pix_fmt', 'yuv420p', '-c:v', 'libx264', '-f', 'h264', file]);
+  const said = /could not be checked for being complete/;
+  const plain = cli([file, '-o', path.join(dir, 'no-length-a.mp4')]);
+  assert.equal(plain.status, 0, plain.stderr);
+  assert.match(plain.stderr, said);
+  const json = cli([file, '-o', path.join(dir, 'no-length-b.mp4'), '--json']);
+  assert.match(lines(json.stdout).find((o) => o.type === 'result').lengthNote, said);
 });

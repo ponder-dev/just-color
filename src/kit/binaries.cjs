@@ -1,4 +1,4 @@
-/* PonderDev kit 1.5.2, built from kit/src. Do not edit: run bin/kit-sync. */
+/* PonderDev kit 1.9.0, built from kit/src. Do not edit: run bin/kit-sync. */
 'use strict';
 /*
  * Where a tool's helpers are: ffmpeg and ffprobe, and the tool's own data
@@ -23,6 +23,15 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const EXE = process.platform === 'win32' ? '.exe' : '';
+
+// The ffmpeg the tools carry on Linux is built as one whole. To read the
+// station's name in a .ts, .mts or .m2ts file it asks the system to convert
+// letters, and on some systems (Ubuntu 24.04, Debian 12 and 13) it then loads
+// a system part made for another build and crashes, on every such file. With
+// this set to a folder that isn't there it no longer picks up that part;
+// other programs still find their own. Set here, before any ffmpeg starts, so
+// everything a tool runs has it. A value someone set stays.
+if (process.platform === 'linux' && !process.env.GCONV_PATH) process.env.GCONV_PATH = '/nonexistent';
 
 // A tool's checkout or part folder holds vendor/ffmpeg; a packaged app holds
 // resources/ffmpeg. root is the tool's own folder (the one with package.json).

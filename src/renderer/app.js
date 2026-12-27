@@ -90,6 +90,10 @@ let stopping = false;
 
 /* --- the kit's parts ---------------------------------------------------- */
 
+// The kinds of video the picker takes, listed as the window's language lists.
+const videoKinds = new Intl.ListFormat(Kit.lang === 'en' ? 'en-GB' : Kit.lang, { type: 'conjunction' })
+  .format(api.videoKinds.map((e) => (e === 'webm' ? 'WebM' : e.toUpperCase())));
+
 // Option A: nothing but the drop zone until a video is in.
 const start = Kit.start($('start'), {
   name: 'Just Color',
@@ -98,7 +102,7 @@ const start = Kit.start($('start'), {
   icon: 'colour',
   say: t('Drop videos or a folder here'),
   choose: t('Choose videos'),
-  takes: t('MP4, MOV, M4V, MKV, WebM, AVI, MPG, WMV and FLV: one, several, or a folder of them. They are only ever read.'),
+  takes: t('{kinds}: one, several, or a folder of them. They are only ever read.', { kinds: videoKinds }),
   onChoose: () => browse(),
   // Windows and Linux pickers take files or folders, never both in one, so
   // there a folder has a button of its own. A Mac's picker takes either.
@@ -333,6 +337,21 @@ const LOOK_NAMES = {
   grain: t('Film grain'),
 };
 
+// A slider around zero: a signed pill, and a double click puts it back.
+function bipolar(root, { min, max, title, onChange }) {
+  root.classList.add('bipolar');
+  const r = document.createElement('input');
+  r.type = 'range'; r.min = min; r.max = max; r.step = 1; r.value = 0;
+  r.title = title;
+  const pill = document.createElement('span'); pill.className = 'pill';
+  const show = () => { const v = Number(r.value); pill.textContent = v > 0 ? `+${v}` : String(v); };
+  r.addEventListener('input', () => { show(); onChange(Number(r.value)); });
+  r.addEventListener('dblclick', () => { r.value = 0; show(); onChange(0); });
+  root.append(r, pill);
+  show();
+  return { set: (v) => { r.value = v; show(); } };
+}
+
 function buildSliders() {
   const host = $('sliders');
   host.replaceChildren();
@@ -348,12 +367,11 @@ function buildSliders() {
     cell.append(label, body);
     host.append(cell);
 
-    // The kit's slider around zero: a signed pill, and a double click is the
-    // shortest way back to nothing, the gesture people already try on a
+    // A double click is the shortest way back to nothing, the gesture people already try on a
     // slider they have pushed too far. Both events fire its onChange: input
     // while dragging, so the picture moves with the thumb, and a keyboard
     // arrow lands too.
-    const bip = Kit.bipolar(body, {
+    const bip = bipolar(body, {
       min: plan.SLIDER_MIN,
       max: plan.SLIDER_MAX,
       title: SLIDER_WORDS[name],
@@ -1207,7 +1225,7 @@ async function gradeMany() {
   state.stopped = null;
   const items = state.videos.map((v) => {
     const kept = before && before.done.get(v.path);
-    return { name: v.name, path: v.path, state: kept ? 'done' : 'waiting', note: '', out: kept ? kept.out : null, folder: kept ? kept.folder : null, soundReencoded: Boolean(kept && kept.soundReencoded) };
+    return { name: v.name, path: v.path, state: kept ? 'done' : 'waiting', note: kept ? kept.note : '', out: kept ? kept.out : null, folder: kept ? kept.folder : null, soundReencoded: Boolean(kept && kept.soundReencoded) };
   });
   const rows = () => items.map((it) => ({ name: it.name, state: it.state, note: it.note }));
   const beside = settings.get('beside');
@@ -1239,6 +1257,7 @@ async function gradeMany() {
       it.out = r.path;
       it.folder = r.folder || null;
       it.soundReencoded = Boolean(r.soundReencoded);
+      it.note = [...r.warnings, r.note].filter(Boolean).join(' ');
       belt.made(r.path);   // in a flow, each result in the flow's folder is reported
     } else {
       it.state = 'failed';
@@ -1267,7 +1286,7 @@ async function gradeMany() {
   const besideCount = written.filter((it) => !it.folder).length;
   const nameOf = (p) => p.split(/[\\/]/).pop();
   if (stoppedAt !== null) {
-    state.stopped = { run: thisRun, paths: state.videos.map((v) => v.path), done: new Map(written.map((it) => [it.path, { out: it.out, folder: it.folder, soundReencoded: it.soundReencoded }])) };
+    state.stopped = { run: thisRun, paths: state.videos.map((v) => v.path), done: new Map(written.map((it) => [it.path, { out: it.out, folder: it.folder, note: it.note, soundReencoded: it.soundReencoded }])) };
   }
   const oneFolder = folders.length === 1 && !besideCount;
   state.outPath = oneFolder ? folders[0] : (written[0] && written[0].out) || null;

@@ -1,5 +1,14 @@
-// Renders build/icon.svg to build/icon.png at 1024x1024, and to the iconset
-// sizes macOS actually shows.
+/* PonderDev kit 1.9.0, built from kit/src. Do not edit: run bin/kit-sync. */
+// Renders build/icon.svg to build/icon.png at 1024x1024, to the iconset
+// sizes macOS actually shows, and to build/icon.ico for a tool whose
+// electron-builder.yml packs one for Windows.
+//
+// Windows draws its icons edge to edge, where a Mac icon sits inset in its
+// canvas (824 of 1024). Packed as it is, ours looked small and soft in the
+// taskbar beside Explorer and Edge. So the Windows set is the same vector
+// with its view cropped to the art plus a thin margin, and every size Windows
+// asks for at 100%, 125%, 150% and 200% (16, 20, 24, 32, 40, 48, 64, 256) is
+// rendered at that size; none is left for Windows to scale from another.
 //
 // ImageMagick's built-in SVG renderer drops gradients, and the house tile is
 // nothing but a gradient, so we let Chromium do it instead. Every size is
@@ -7,21 +16,22 @@
 // small entries are where the icon lives or dies: 16 and 32 get a shape drawn
 // at that size with the hinting Chromium gives it, not a blur of the big one.
 //
-//   electron scripts/icons.cjs
+//   node scripts/kit/electron.cjs scripts/kit/icons.cjs
 
 const { app, BrowserWindow } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 
 const MAIN = 1024;
-const root = path.join(__dirname, '..');
+const root = path.join(__dirname, '..', '..');
 // Before anything that can throw: a throw here would leave Electron showing an
 // error box that nobody on a build machine can close.
 process.on('uncaughtException', (err) => { console.error(`icons: ${err.message}`); process.exit(1); });
 let svg;
 try { svg = fs.readFileSync(path.join(root, 'build/icon.svg'), 'utf8'); } catch { console.error('icons: build/icon.svg is missing; run npm run icon:svg first'); process.exit(1); }
+const packsIco = /^\s*icon:\s*build\/icon\.ico\s*$/m.test(fs.readFileSync(path.join(root, 'electron-builder.yml'), 'utf8'));
 // Never hang a build: an error ends it with a message, and so does a run that
-// takes far longer than drawing eleven pictures ever should.
+// takes far longer than drawing twenty pictures ever should.
 const fail = (err) => { console.error(`icons: ${err && err.message ? err.message : err}`); app.exit(1); };
 process.on('unhandledRejection', fail);
 setTimeout(() => fail('gave up after 2 minutes'), 120000).unref();
@@ -41,17 +51,51 @@ const ICONSET = [
   ['icon_512x512@2x', 1024],
 ];
 
+// The Windows icon: every size the shell asks for, each from the vector.
+const WINDOWS = [16, 20, 24, 32, 40, 48, 64, 128, 256];
+// The art's box in the 1024 canvas (scripts/make-icon.mjs: ART 824, centred),
+// and the margin Windows icons keep around it (about one pixel at 32).
+const ART = 824;
+const MARGIN = 26;
+const WINDOWS_VIEW = `${(MAIN - ART) / 2 - MARGIN} ${(MAIN - ART) / 2 - MARGIN} ${ART + 2 * MARGIN} ${ART + 2 * MARGIN}`;
+
 app.disableHardwareAcceleration();
 
-function page(size) {
+/** The icon's markup, with its outer view box replaced when given. */
+function markup(view) {
+  if (!view) return svg;
+  return svg.replace(/(<svg\b[^>]*?)\sviewBox="[^"]*"/, `$1 viewBox="${view}"`);
+}
+
+function page(size, view) {
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
   html,body{margin:0;padding:0;background:transparent;width:${size}px;height:${size}px;overflow:hidden}
   svg{display:block;width:${size}px;height:${size}px}
-</style></head><body>${svg}</body></html>`;
+</style></head><body>${markup(view)}</body></html>`;
 }
 
-async function render(win, size) {
-  await win.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(page(size)));
+/** PNG images (pixels, bytes) packed into one .ico, PNG entries throughout. */
+function ico(entries) {
+  const head = Buffer.alloc(6 + 16 * entries.length);
+  head.writeUInt16LE(0, 0);
+  head.writeUInt16LE(1, 2);                        // an icon
+  head.writeUInt16LE(entries.length, 4);
+  let offset = head.length;
+  entries.forEach(([size, png], i) => {
+    const at = 6 + 16 * i;
+    head.writeUInt8(size >= 256 ? 0 : size, at);     // 0 means 256
+    head.writeUInt8(size >= 256 ? 0 : size, at + 1);
+    head.writeUInt16LE(1, at + 4);                 // colour planes
+    head.writeUInt16LE(32, at + 6);                // bits per pixel
+    head.writeUInt32LE(png.length, at + 8);
+    head.writeUInt32LE(offset, at + 12);
+    offset += png.length;
+  });
+  return Buffer.concat([head, ...entries.map(([, png]) => png)]);
+}
+
+async function render(win, size, view) {
+  await win.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(page(size, view)));
   // Give the renderer a frame to paint the gradients before we grab it.
   await new Promise((r) => setTimeout(r, 250));
   // A capture can fail now and then on a Windows machine reached over SSH
@@ -95,6 +139,13 @@ app.whenReady().then(async () => {
     fs.writeFileSync(path.join(set, `${name}.png`), byPixels.get(size));
   }
   console.log(`build/icon.iconset written, ${ICONSET.length} entries`);
+
+  if (packsIco) {
+    const windows = [];
+    for (const size of WINDOWS) windows.push([size, await render(win, size, WINDOWS_VIEW)]);
+    fs.writeFileSync(path.join(root, 'build/icon.ico'), ico(windows));
+    console.log(`build/icon.ico written, ${WINDOWS.join(', ')} px, the art filling the square`);
+  }
 
   app.exit(0);
 }).catch(fail);

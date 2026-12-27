@@ -29,8 +29,11 @@ const MEDIA_SCHEME = 'justcolor-media';
 // package.json), for the start screen.
 const version = (process.argv.find((a) => a.startsWith('--app-version=')) || '').slice('--app-version='.length);
 
+const videoKinds = (process.argv.find((a) => a.startsWith('--video-kinds=')) || '').slice('--video-kinds='.length).split(',').filter(Boolean);
+
 contextBridge.exposeInMainWorld('justcolor', {
   version,
+  videoKinds,
 
   /* --- the standard five, in every tool -------------------------------- */
 

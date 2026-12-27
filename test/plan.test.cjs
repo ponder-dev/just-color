@@ -502,3 +502,34 @@ test('a typed save name keeps its dots: only a format this writes counts as an e
   assert.equal(plan.nameWithExtension('/o/holiday.', 'mov'), '/o/holiday.mov');
   assert.equal(plan.nameWithExtension('/o/x.mkv', undefined), '/o/x.mkv');
 });
+
+// Full range: something near black and something near white in the picture.
+const span = (over) => ({ ymin: 16, ylow: 30, yavg: 125, yhigh: 210, ymax: 235, uavg: 128, vavg: 128, satavg: 25, ...over });
+
+test('a clip that is dark, bright or soft on purpose keeps most of its character', () => {
+  const night = plan.autoGrade(span({ ylow: 18, yavg: 62, yhigh: 110 }));
+  assert.ok(night.exposure <= 6, `night was lifted by ${night.exposure}`);
+  assert.ok(night.highlights <= 5, `night highlights ${night.highlights}`);
+  const snow = plan.autoGrade(span({ ylow: 118, yavg: 195, yhigh: 220 }));
+  assert.ok(snow.exposure >= -8 && snow.shadows >= -6, JSON.stringify(snow));
+  // Fog: nothing near black and nothing near white, so little is stretched.
+  const fog = span({ ymin: 100, ylow: 120, yavg: 148, yhigh: 170, ymax: 180 });
+  const g = plan.autoGrade(fog);
+  assert.ok(g.levels.lo < 0.18 && g.levels.hi > 0.84, JSON.stringify(g.levels));
+  assert.ok(g.exposure >= -5 && g.shadows >= -6, JSON.stringify(g));
+});
+
+test('an ordinary clip, and one that is under or overexposed, is fitted in full', () => {
+  // The sliders of the release, figure for figure.
+  assert.deepEqual(plan.autoGrade(span()),
+    { exposure: -3, contrast: 8, temperature: 0, tint: 0, saturation: 12, highlights: 2, shadows: -5, levels: null });
+  // Underexposed: nothing anywhere near white.
+  assert.deepEqual(plan.autoGrade(span({ ylow: 20, yavg: 60, yhigh: 90, ymax: 110 })),
+    { exposure: -2, contrast: 8, temperature: 0, tint: 0, saturation: 12, highlights: 12, shadows: -1, levels: { lo: 0, hi: 0.4392 } });
+  // Flat log-like footage: as soft as fog, but no brighter than an ordinary clip.
+  const flat = plan.autoGrade(span({ ymin: 85, ylow: 100, yavg: 121, yhigh: 134, ymax: 150 }));
+  assert.ok(flat.levels.lo > 0.25 && flat.levels.hi < 0.65 && flat.shadows === -20, JSON.stringify(flat));
+  // Washed out: a large part of the picture at white, and nothing dark.
+  assert.deepEqual(plan.autoGrade(span({ ymin: 70, ylow: 130, yavg: 200, yhigh: 235 })),
+    { exposure: -30, contrast: 8, temperature: 0, tint: 0, saturation: 12, highlights: 0, shadows: -20, levels: { lo: 0.2366, hi: 1 } });
+});

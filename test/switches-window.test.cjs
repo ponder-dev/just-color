@@ -1,10 +1,11 @@
 'use strict';
 process.env.KIT_NO_EXTERNAL = '1';   // never the person's real browser: the kit's guard records every external open instead
+const { fitCheck } = require('../scripts/kit/window-test.cjs');   // before main: this is what puts the guard in
 
 /*
  * The open choices as the window shows and obeys them (SWITCHES.md).
  *
- *   node scripts/electron.cjs test/switches-window.test.cjs [screenshot folder]
+ *   node scripts/kit/electron.cjs test/switches-window.test.cjs [screenshot folder]
  *
  *   cast strength   the select, its default, what Fit to this footage does with
  *                   each side, and that the choice is kept
@@ -31,7 +32,7 @@ process.on('unhandledRejection', (err) => { console.error('\n  switches window t
 process.env.JUST_TEST_NO_WINDOW = '1';
 const main = require('../src/main.cjs');
 if (!require('electron').shell.openExternal.kitGuard) throw new Error('shell.openExternal is not guarded');
-const { dress, fitCheck } = require('../src/kit/window.cjs');
+const { dress } = require('../src/kit/window.cjs');
 const switches = require('../src/switches.js');
 const binaries = require('../src/kit/binaries.cjs');
 main.registerHandlers();

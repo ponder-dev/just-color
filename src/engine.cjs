@@ -40,6 +40,26 @@ const path = require('node:path');
 
 const plan = require('./plan.js');
 const cast = require('./cast.js');
+const { hdr, canConvert } = require('./kit/hdr.cjs');
+
+/*
+ * How long the picture and the sound run, from ffprobe's answer. Not the
+ * file's own length: in an MKV that is where its clock ends, which counts a
+ * start that is not zero, and subtitles.
+ */
+function lengthOf(info) {
+  const format = info.format || {};
+  const zero = parseFloat(format.start_time) || 0;
+  const whole = (Number(format.duration) || 0) - (/matroska|webm/.test(format.format_name) ? zero : 0);
+  const ends = (info.streams || [])
+    .filter((s) => s.codec_type === 'audio' || (s.codec_type === 'video' && !(s.disposition && s.disposition.attached_pic)))
+    .map((s) => {
+      if (Number(s.duration) > 0) return (parseFloat(s.start_time) || zero) - zero + Number(s.duration);
+      const tag = s.tags && s.tags.DURATION;
+      return tag ? tag.split(':').reduce((a, part) => a * 60 + Number(part), 0) - zero : 0;
+    });
+  return ends.length && ends.every((e) => e > 0) ? Math.max(...ends) : whole;
+}
 
 // What this file says to a person goes through plan's words (plan.useWords):
 // English for the command line, the window's language once main hands its
@@ -91,6 +111,17 @@ const TIMING = ['-fps_mode', 'passthrough', '-enc_time_base:v', 'demux'];
 const OLD_TIMING = ['-vsync', '0'];
 
 /*
+ * An ffmpeg that old (4.4 does it), making an MP4 or MOV's timecode track
+ * while frames pass through at their own times, holds the last picture for
+ * seconds: 4 seconds of video came out saying it was 34. So the picture is
+ * encoded without the track, and the track is added in a second pass that
+ * only copies, which gets the length right.
+ */
+function timecodeLater(o, measurements, out) {
+  return Boolean(o.oldTiming && measurements.timecode && !/\.mkv$/i.test(String(out || '')));
+}
+
+/*
  * A video whose frames are not evenly spaced (a phone, a screen recording) is
  * encoded without B-frames. With them an MP4 adds up its length from the order
  * the frames are stored in, and a long still stretch near the end fell out of
@@ -103,6 +134,27 @@ function timingRefused(err) {
   return /Unrecognized option '(fps_mode|enc_time_base)|Invalid time base|'demux'/i.test(text);
 }
 
+/*
+ * Every ffmpeg and ffprobe under way. Whatever ends this process takes them
+ * with it: a stop leaves them nothing to save, and one that is only reading
+ * would go on decoding after the tool had gone.
+ */
+const running = new Set();
+let ending = false;
+function start(bin, args, options) {
+  const child = spawn(bin, args, options);
+  running.add(child);
+  child.on('close', () => running.delete(child));
+  // The app's window can still be running for a moment after it has said it is
+  // going, long enough for a measurement to move on to its next read.
+  if (ending) child.kill('SIGKILL');
+  return child;
+}
+process.on('exit', () => {
+  ending = true;
+  for (const child of running) child.kill('SIGKILL');
+});
+
 /** A handle the caller can cancel through. */
 function control() {
   return {
@@ -110,7 +162,8 @@ function control() {
     cancelled: false,
     cancel() {
       this.cancelled = true;
-      if (this.child) this.child.kill();
+      // At once: nothing half made is kept, so there is nothing to finish.
+      if (this.child) this.child.kill('SIGKILL');
     },
   };
 }
@@ -292,7 +345,9 @@ function buildRender(job = {}, measurements = {}, opts = {}) {
   if (!videoPath) throw new Error(say().t('There is no video to grade'));
   if (!AUDIO_MODES.includes(o.audio)) throw new Error(say().t('Unknown audio mode: {mode}', { mode: o.audio }));
 
-  const stages = [];
+  // HDR is made ordinary video before anything looks at its colors. With a
+  // LUT, the LUT is the conversion and is shown the footage as recorded.
+  const stages = measurements.hdr && !job.lut ? [measurements.hdr.filter] : [];
 
   if (job.lut) {
     // The long form file= rather than the lut3d=<path> shorthand, so a path
@@ -379,6 +434,7 @@ function buildRender(job = {}, measurements = {}, opts = {}) {
     '-c:v', 'libx264', '-preset', o.preset, ...quality, '-pix_fmt', 'yuv420p',
     ...(measurements.variableRate || o.noReorder ? NO_REORDER : []),
     ...audioArgs,
+    ...(timecodeLater(o, measurements, o.out) ? ['-write_tmcd', '0'] : []),
     '-movflags', '+faststart',
   ];
 
@@ -456,7 +512,7 @@ function readLut(file) {
 function runCapture(bin, args, { timeout = 0, ctl = null } = {}) {
   return new Promise((resolve) => {
     if (ctl && ctl.cancelled) return resolve({ code: -1, out: '', err: '' });
-    const child = spawn(bin, args, { windowsHide: true });
+    const child = start(bin, args, { windowsHide: true });
     if (ctl) ctl.child = child;
     const timer = timeout ? setTimeout(() => child.kill(), timeout) : null;
     let out = '';
@@ -482,7 +538,7 @@ async function thumbnail(bins, file, width = 240) {
     const args = ['-v', 'error', '-ss', at.toFixed(2), '-i', file, '-frames:v', '1',
       '-vf', `scale=${Math.round(width)}:-2`, '-f', 'image2pipe', '-c:v', 'mjpeg', '-q:v', '6', '-'];
     let child;
-    try { child = spawn(bins.ffmpeg, args, { windowsHide: true }); } catch (e) { return resolve(null); }
+    try { child = start(bins.ffmpeg, args, { windowsHide: true }); } catch (e) { return resolve(null); }
     const parts = [];
     let size = 0;
     const timer = setTimeout(() => child.kill(), 10000);
@@ -564,10 +620,13 @@ function unreadableSentence(file, ffprobeText) {
  * lut3d stage the export runs is put in front of signalstats here, and what
  * comes back describes the picture a person will actually be looking at.
  */
-async function probeStats(ffmpeg, file, at = 5, lut = null, ctl = null) {
+async function probeStats(ffmpeg, file, at = 5, lut = null, ctl = null, head = null) {
   // signalstats counts in the file's own depth (0 to 1023 for 10 bit), and the
   // levels are read as 8 bit codes, so the frames are brought to 8 bit first.
   const graph = [
+    ...(head ? [head] : []),
+    // Where the picture ends and black bars begin, for barsOf; it changes no pixel.
+    'cropdetect=limit=0.08:round=2',
     ...(lut ? [`lut3d=file=${escapeFilterValue(lut)}`] : []),
     'format=pix_fmts=yuv420p|yuv422p|yuv444p|yuvj420p|yuvj422p|yuvj444p',
     'signalstats', 'metadata=print',
@@ -593,7 +652,31 @@ async function probeStats(ffmpeg, file, at = 5, lut = null, ctl = null) {
     uavg: grab('UAVG'),
     vavg: grab('VAVG'),
     satavg: grab('SATAVG'),
+    // The last line covers every frame read. A black frame has no box at all.
+    box: [...String(err).matchAll(/ x1:(\d+) x2:(\d+) y1:(\d+) y2:(\d+) /g)].map((m) => m.slice(1).map(Number))
+      .filter(([x1, x2, y1, y2]) => x2 > x1 && y2 > y1).pop() || null,
   };
+}
+
+/*
+ * The crop that takes black bars off before measuring, or null for none. Bars
+ * are the same on both sides and black at every moment, so a dark edge in one
+ * shot is not one. Counted in, they read as a dark picture, which the fit then
+ * brightens until the bars are grey.
+ */
+function barsOf(moments, width, height) {
+  const boxes = moments.map((m) => m.box).filter(Boolean);
+  if (!boxes.length) return null;
+  const side = (size, from, to) => {
+    const near = Math.min(from, size - 1 - to);
+    const even = Math.abs(from - (size - 1 - to)) <= Math.max(4, size * 0.01);
+    return even && near >= size * 0.02 ? near : 0;
+  };
+  const x = side(width, Math.min(...boxes.map((b) => b[0])), Math.max(...boxes.map((b) => b[1])));
+  const y = side(height, Math.min(...boxes.map((b) => b[2])), Math.max(...boxes.map((b) => b[3])));
+  const w = width - 2 * x;
+  const h = height - 2 * y;
+  return (x || y) && w * h >= width * height / 4 ? `crop=${w}:${h}:${x}:${y}` : null;
 }
 
 /*
@@ -602,11 +685,11 @@ async function probeStats(ffmpeg, file, at = 5, lut = null, ctl = null) {
  * the end, or one ffmpeg cannot decode, is null.
  */
 const CAST_WIDTH = 256;
-function probeFrame(ffmpeg, file, at = 5, lut = null, ctl = null) {
-  const graph = [...(lut ? [`lut3d=file=${escapeFilterValue(lut)}`] : []), `scale=${CAST_WIDTH}:-2`, 'format=rgb24'].join(',');
+function probeFrame(ffmpeg, file, at = 5, lut = null, ctl = null, head = null) {
+  const graph = [...(head ? [head] : []), ...(lut ? [`lut3d=file=${escapeFilterValue(lut)}`] : []), `scale=${CAST_WIDTH}:-2`, 'format=rgb24'].join(',');
   return new Promise((resolve) => {
     if (ctl && ctl.cancelled) return resolve(null);
-    const child = spawn(ffmpeg, ['-v', 'error', '-ss', String(at), '-i', file,
+    const child = start(ffmpeg, ['-v', 'error', '-ss', String(at), '-i', file,
       '-vf', graph, '-frames:v', '1', '-f', 'rawvideo', '-'], { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
     if (ctl) ctl.child = child;
     const parts = [];
@@ -680,6 +763,8 @@ async function probe(bins, file, opts = {}) {
   const streams = info.streams || [];
   const name = path.basename(file);
   const audio = streams.find((s) => s.codec_type === 'audio');
+  // A camera's timecode, noted on the file or on its picture.
+  const timecodeOf = (tags) => Object.entries(tags || {}).find(([key]) => key.toLowerCase() === 'timecode')?.[1];
   const pictures = streams.filter((s) => s.codec_type === 'video');
   // Cover art on a song is a video stream as far as ffprobe is concerned, and
   // it is the song's, not a picture to grade.
@@ -733,7 +818,9 @@ async function probe(bins, file, opts = {}) {
   const measurements = {
     width: sideways ? codedH : codedW,
     height: sideways ? codedW : codedH,
-    duration: Number(info.format && info.format.duration) || 0,
+    duration: lengthOf(info),
+    hdr: opts.lut ? null : hdr(video),
+    hdrKept: false,
     fps: Number.isFinite(fps) && fps > 0 ? fps : 30,
     hasAudio: Boolean(audio),
     // The sound tracks ffmpeg knows the kind of. A phone's extra spatial track
@@ -749,8 +836,12 @@ async function probe(bins, file, opts = {}) {
     stats: null,
     cast: null,
   };
+  const timecode = timecodeOf(info.format && info.format.tags) || timecodeOf(video.tags);
+  if (timecode) measurements.timecode = timecode;
+  if (measurements.hdr && ffmpeg && !(await canConvert(ffmpeg))) { measurements.hdr = null; measurements.hdrKept = true; }
   if (ffmpeg) {
     const lut = opts.lut || null;
+    const head = measurements.hdr && measurements.hdr.filter;
     // Several moments spread through the clip, and the fit is the median of
     // them. One moment can be a fade, a title card, noisy camera black or a
     // hand coming off the lens, and used to become the grade for the whole
@@ -764,12 +855,20 @@ async function probe(bins, file, opts = {}) {
     const spots = knownLength
       ? (d < 2 ? [0.2, 0.5, 0.8] : [0.1, 0.3, 0.5, 0.7, 0.9]).map((f) => d * f)
       : [0, 1, 2, 4, 8];
-    const moments = [];
-    for (const at of spots) {
+    const measure = async (before) => {
+      const moments = [];
+      for (const at of spots) {
+        if (ctl && ctl.cancelled) throw cancelledError();
+        moments.push(await probeStats(ffmpeg, file, at, lut, ctl, before));
+      }
       if (ctl && ctl.cancelled) throw cancelledError();
-      moments.push(await probeStats(ffmpeg, file, at, lut, ctl));
-    }
-    if (ctl && ctl.cancelled) throw cancelledError();
+      return moments;
+    };
+    let moments = await measure(head);
+    // With black bars, measured again without them.
+    const bars = barsOf(moments, measurements.width, measurements.height);
+    const picture = [head, bars].filter(Boolean).join(',') || null;
+    if (bars) moments = await measure(picture);
     measurements.stats = plan.combineMoments(moments, { knownLength });
     // The colour is read at more moments than the levels are, and only when
     // there is a fit to use it: a picture too flat to fit keeps its colour.
@@ -780,7 +879,7 @@ async function probe(bins, file, opts = {}) {
       const frames = [];
       for (const at of castSpots) {
         if (ctl && ctl.cancelled) throw cancelledError();
-        const frame = await probeFrame(ffmpeg, file, at, lut, ctl);
+        const frame = await probeFrame(ffmpeg, file, at, lut, ctl, picture);
         if (frame) frames.push(stretchFrame(frame, levels));
       }
       if (ctl && ctl.cancelled) throw cancelledError();
@@ -819,7 +918,7 @@ function run(bin, args, { onProgress, durationSec, ctl } = {}) {
     if (ctl && ctl.cancelled) {
       return reject(cancelledError());
     }
-    const child = spawn(bin, args, { windowsHide: true });
+    const child = start(bin, args, { windowsHide: true });
     if (ctl) ctl.child = child;
     let stderr = '';
 
@@ -898,7 +997,7 @@ async function checkWritten(ffprobe, file, measurements, job, opts) {
     throw new Error(say().t('The graded video came out without its sound, so it was not kept.'));
   }
   const expected = Number(measurements.duration) || 0;
-  const got = Number(info.format && info.format.duration) || 0;
+  const got = lengthOf(info);
   if (!(expected > 0)) {
     // No length in the original, so the length cannot be compared. The frames
     // can, when the original said how many it holds; with neither, the check
@@ -985,6 +1084,7 @@ async function render(ffmpegPath, job = {}, measurements = {}, opts = {}, onProg
   const tmp = path.join(dir, `.justcolor-${process.pid}-${Date.now()}.part${ext}`);
   let soundReencoded = false;
   let lengthNote = null;
+  const marked = path.join(dir, `.justcolor-${process.pid}-${Date.now()}.timecode.part${ext}`);
 
   const ffprobe = opts.ffprobe || siblingProbe(ffmpegPath);
 
@@ -1031,6 +1131,11 @@ async function render(ffmpegPath, job = {}, measurements = {}, opts = {}, onProg
       try { fs.unlinkSync(tmp); } catch (e) { /* nothing there to remove */ }
       await attempt(soundReencoded ? 'aac' : wanted);
     }
+    if (!ctl.cancelled && timecodeLater({ oldTiming }, measurements, out)) {
+      await run(ffmpegPath, ['-hide_banner', '-nostats', '-y', '-i', tmp, '-map', '0', '-c', 'copy',
+        '-timecode', measurements.timecode, '-movflags', '+faststart', marked], { ctl });
+      fs.renameSync(marked, tmp);
+    }
     // ffmpeg may have finished between the stop and its being heard: a stop
     // said before the file was saved is honoured, however late it lands.
     if (ctl.cancelled) throw cancelledError();
@@ -1040,6 +1145,7 @@ async function render(ffmpegPath, job = {}, measurements = {}, opts = {}, onProg
     // A failed or cancelled encode leaves a part file worth nothing, and it is
     // the only thing this function ever deletes.
     try { fs.unlinkSync(tmp); } catch (e) { /* already gone, or never written */ }
+    try { fs.unlinkSync(marked); } catch (e) { /* only with a timecode, and an old ffmpeg */ }
     throw err;
   }
 

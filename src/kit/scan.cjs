@@ -1,4 +1,4 @@
-/* PonderDev kit 1.5.2, built from kit/src. Do not edit: run bin/kit-sync. */
+/* PonderDev kit 1.9.0, built from kit/src. Do not edit: run bin/kit-sync. */
 'use strict';
 /*
  * The family's intake for several files or a folder (decided 2026-11-20:
@@ -41,6 +41,20 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
+// The videos a folder is searched for, the same in every tool that takes video:
+// camcorder, TV recorder and older phone files as well as the usual ones.
+const VIDEO = ['.mp4', '.mov', '.m4v', '.mkv', '.webm', '.avi', '.mpg', '.mpeg', '.wmv', '.flv', '.mts', '.m2ts', '.ts', '.3gp', '.3g2'];
+
+// Program text is called .ts as well; a video is packets of 188 bytes that each start with G.
+async function isPackets(file) {
+  let f;
+  try {
+    f = await fs.promises.open(file);
+    const { buffer, bytesRead } = await f.read(Buffer.alloc(189), 0, 189, 0);
+    return bytesRead === 189 && buffer[0] === 0x47 && buffer[188] === 0x47;
+  } catch { return false; } finally { if (f) await f.close(); }
+}
+
 async function scan(paths, options = {}) {
   const extensions = new Set((options.extensions || []).map((e) => e.toLowerCase()));
   const ours = options.ours || null;
@@ -72,6 +86,7 @@ async function scan(paths, options = {}) {
     if (!(named && anyNamed) && !extensions.has(ext)) return;
     if (!named && path.basename(target).startsWith('._')) return;
     if (!named && ours && ours.test(path.parse(target).name)) return;
+    if (!named && ext === '.ts' && !await isPackets(target)) return;
     const key = path.resolve(target);
     if (seen.has(key)) return;
     seen.add(key);
@@ -101,5 +116,5 @@ function resultDir(file, into) {
   return path.join(into, path.relative(file.from, path.dirname(file.path)));
 }
 
-module.exports = { scan, resultsFolder, resultDir };
-module.exports.VERSION = '1.5.2';
+module.exports = { VIDEO, scan, resultsFolder, resultDir };
+module.exports.VERSION = '1.9.0';
